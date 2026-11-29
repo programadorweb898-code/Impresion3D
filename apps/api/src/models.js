@@ -96,6 +96,19 @@ const orderOfferSchema = new Schema(
   },
   { _id: false },
 );
+const notificationFields = {
+  state: {
+    type: String,
+    enum: ['pending', 'processing', 'sent', 'failed'],
+    default: 'pending',
+    select: false,
+  },
+  attempts: { type: Number, default: 0, select: false },
+  dueAt: { type: Date, default: Date.now, select: false },
+  leaseUntil: { type: Date, select: false },
+  sentAt: { type: Date, select: false },
+};
+
 const orderModel = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -141,18 +154,7 @@ const orderModel = new Schema(
     totalCents: { type: Number, required: true },
     currency: { type: String, required: true },
     notes: String,
-    notification: {
-      state: {
-        type: String,
-        enum: ['pending', 'processing', 'sent', 'failed'],
-        default: 'pending',
-        select: false,
-      },
-      attempts: { type: Number, default: 0, select: false },
-      dueAt: { type: Date, default: Date.now, select: false },
-      leaseUntil: { type: Date, select: false },
-      sentAt: { type: Date, select: false },
-    },
+    notification: notificationFields,
     status: {
       type: String,
       enum: ['en_espera', 'en_preparacion', 'finalizado', 'cancelado'],
@@ -233,12 +235,15 @@ const photoQuoteSchema = new Schema(
     },
     priceCents: { type: Number, default: null },
     response: { type: String, default: '' },
+    notification: notificationFields,
   },
   { timestamps: true },
 );
 photoQuoteSchema.index({ userId: 1, requestId: 1 }, { unique: true });
 photoQuoteSchema.index({ userId: 1, createdAt: -1 });
 photoQuoteSchema.index({ createdAt: -1 });
+photoQuoteSchema.index({ 'notification.state': 1, 'notification.dueAt': 1 });
+photoQuoteSchema.index({ 'notification.state': 1, 'notification.leaseUntil': 1 });
 export const PhotoQuote = model('PhotoQuote', photoQuoteSchema);
 
 const slicerWorkerSchema = new Schema(

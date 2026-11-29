@@ -1,8 +1,8 @@
 import { createMailer } from './mail.js';
 import { formatMoney } from '@impresion3d/shared';
-import { Order } from './models.js';
+import { Order, PhotoQuote } from './models.js';
 import { z } from 'zod';
-export function createOrderNotifier(env = {}, transport = fetch) {
+export function createOrderNotifier(env = {}, transport = fetch, kind = 'order') {
   if (!env.ORDER_NOTIFICATION_EMAIL) return null;
   const recipient = z.email().parse(env.ORDER_NOTIFICATION_EMAIL);
   const sendMail = createMailer(env, transport);
@@ -11,6 +11,18 @@ export function createOrderNotifier(env = {}, transport = fetch) {
       JSON.stringify({ event: 'order_notifications_not_configured' }),
     );
     return null;
+  }
+  if (kind === 'photo_quote') {
+    return async (quote) => {
+      const reference = String(quote._id).slice(-6).toUpperCase();
+      await sendMail({
+        email: recipient,
+        subject: 'Nueva solicitud de presupuesto #' + reference,
+        text: 'Recibiste una solicitud de Diseño personalizado. Revisala en Administración: ' +
+          new URL('/admin', env.WEB_ORIGIN || 'https://somosmundo3d.com.ar').href,
+        idempotencyKey: 'photo-quote-' + quote._id,
+      });
+    };
   }
   return async (order) => {
     const total = formatMoney(order.totalCents, order.currency);
@@ -22,12 +34,12 @@ export function createOrderNotifier(env = {}, transport = fetch) {
     });
   };
 }
-export async function deliverOrderNotifications(send, now = new Date()) {
+export async function deliverOrderNotifications(send, now = new Date(), Model = Order, kind = 'order') {
   if (!send) return;
   // A lease plus the provider's idempotency key protects against concurrent instances and restarts.
   for (let count = 0; count < 5; count++) {
     const leaseUntil = new Date(now.getTime() + 60000);
-    const order = await Order.findOneAndUpdate(
+    const order = await Model.findOneAndUpdate(
       {
         'notification.attempts': { $lt: 5 },
         $or: [
@@ -60,7 +72,7 @@ export async function deliverOrderNotifications(send, now = new Date()) {
     };
     try {
       await send(order);
-      await Order.updateOne(filter, {
+      await Model.updateOne(filter, {
         $set: {
           'notification.state': 'sent',
           'notification.sentAt': new Date(),
@@ -69,12 +81,12 @@ export async function deliverOrderNotifications(send, now = new Date()) {
       });
       console.info(
         JSON.stringify({
-          event: 'order_notification_sent',
-          orderId: String(order._id),
+          event: kind + '_notification_sent',
+          [kind === 'order' ? 'orderId' : 'quoteId']: String(order._id),
         }),
       );
     } catch {
-      await Order.updateOne(filter, {
+      await Model.updateOne(filter, {
         $set: {
           'notification.state':
             order.notification.attempts >= 5 ? 'failed' : 'pending',
@@ -86,25 +98,25 @@ export async function deliverOrderNotifications(send, now = new Date()) {
       });
       console.error(
         JSON.stringify({
-          event: 'order_notification_failed',
-          orderId: String(order._id),
+          event: kind + '_notification_failed',
+          [kind === 'order' ? 'orderId' : 'quoteId']: String(order._id),
           attempt: order.notification.attempts,
         }),
       );
     }
   }
 }
-export function startOrderNotifications(send) {
+export function startOrderNotifications(send, kind = 'order') {
   if (!send) return () => {};
   let running = false;
   const tick = async () => {
     if (running) return;
     running = true;
     try {
-      await deliverOrderNotifications(send);
+      await deliverOrderNotifications(send, new Date(), kind === 'photo_quote' ? PhotoQuote : Order, kind);
     } catch {
       console.error(
-        JSON.stringify({ event: 'order_notification_worker_failed' }),
+        JSON.stringify({ event: kind + '_notification_worker_failed' }),
       );
     } finally {
       running = false;

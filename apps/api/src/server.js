@@ -171,10 +171,15 @@ if (env.NODE_ENV === 'production' && imageStorage) {
   );
 }
 const stopNotifications = startOrderNotifications(notifyOrder);
+const stopPhotoQuoteNotifications = startOrderNotifications(
+  createOrderNotifier(process.env, fetch, 'photo_quote'),
+  'photo_quote',
+);
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () =>
     server.close(async () => {
       stopNotifications();
+      stopPhotoQuoteNotifications();
       await mongoose.disconnect();
       process.exit(0);
     }),
