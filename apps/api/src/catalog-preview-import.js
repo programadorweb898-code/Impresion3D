@@ -9,6 +9,7 @@ const normalizeName = (name) =>
 export async function importCatalogPreviews(imageStorage) {
   await importInitialCatalogPreviews(imageStorage);
   await updateBaptismPhoto(imageStorage);
+  await updateBaptismCover(imageStorage);
   await updateCatalogPreviewDimensions();
 }
 
@@ -74,6 +75,21 @@ async function updateBaptismPhoto(imageStorage) {
     { $setOnInsert: { completedAt: new Date() } },
     { upsert: true },
   );
+}
+
+async function updateBaptismCover(imageStorage) {
+  const id = 'ae879ef4b5c4a4d65edfb971';
+  const filter = { _id: id, 'image.publicId': `impresion3d/products/${id}-front` };
+  if (!(await Product.exists(filter))) return;
+
+  const file = new URL(
+    `./catalog-preview-images/${id}-baptism-context-v2.webp`,
+    import.meta.url,
+  );
+  const image = await imageStorage.upload(await readFile(file), {
+    publicId: `impresion3d/products/${id}-baptism-front-v2`,
+  });
+  await Product.updateOne(filter, { $set: { image }, $inc: { __v: 1 } });
 }
 
 async function updateCatalogPreviewDimensions() {
