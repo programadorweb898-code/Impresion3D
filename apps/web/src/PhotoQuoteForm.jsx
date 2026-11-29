@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import PhotoQuotes from './PhotoQuotes.jsx';
+import { siteContact } from './site-content.js';
 
 const maxBytes = 5 * 1024 * 1024;
 const accepted = ['image/jpeg', 'image/png', 'image/webp'];
@@ -21,6 +22,7 @@ export default function PhotoQuoteForm({ account }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(null);
+  const [whatsappUrl, setWhatsappUrl] = useState('');
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -99,12 +101,32 @@ export default function PhotoQuoteForm({ account }) {
       },
       contactConsent: consent,
     };
+    const number = String(siteContact.whatsapp || '').replace(/\D/g, '');
+    const useWhatsApp = method === 'whatsapp' && /^[1-9]\d{7,14}$/.test(number);
+    // Reserve a tab during the submit gesture so mobile browsers can open it after the upload.
+    const whatsappTab = useWhatsApp ? window.open('about:blank', '_blank') : null;
+    if (whatsappTab) whatsappTab.opener = null;
+
     const body = new FormData();
     body.set('image', file);
     body.set('metadata', JSON.stringify(metadata));
     try {
       const response = await api('/photo-quotes', { method: 'POST', body });
       setSent(response);
+      setWhatsappUrl('');
+      if (useWhatsApp) {
+        const reference = String(response._id).slice(-6).toUpperCase();
+        const message = [
+          `¡Hola, Somos Mundo 3D! Envié la solicitud de presupuesto #${reference} para un diseño personalizado.`,
+          `Cantidad: ${metadata.quantity}`,
+          metadata.approximateSize && `Tamaño aproximado: ${metadata.approximateSize}`,
+          metadata.details && `Detalles: ${metadata.details}`,
+          'La foto de referencia está en la solicitud del sitio.',
+        ].filter(Boolean).join('\n');
+        const url = 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
+        setWhatsappUrl(url);
+        if (whatsappTab && !whatsappTab.closed) whatsappTab.location.replace(url);
+      }
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       setQuantity(1);
@@ -117,6 +139,7 @@ export default function PhotoQuoteForm({ account }) {
       setRequestId(crypto.randomUUID());
       setRefresh((value) => value + 1);
     } catch (cause) {
+      whatsappTab?.close();
       if (cause.status === 401) setUser(null);
       setError(cause.message || 'No pudimos enviar la solicitud.');
     } finally {
@@ -327,6 +350,12 @@ export default function PhotoQuoteForm({ account }) {
                   <span aria-hidden="true">↗</span>
                 </button>
                 {error && <p className="error" role="alert">{error}</p>}
+                {whatsappUrl && (
+                  <p className="photo-quote-field-help">
+                    Solicitud guardada. Revisá y enviá el mensaje desde WhatsApp.
+                    {' '}<a href={whatsappUrl} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+                  </p>
+                )}
                 {sent && (
                   <div className="photo-quote-success-toast" role="status" aria-live="polite">
                     <span>Solicitud #{String(sent._id).slice(-6).toUpperCase()} recibida. Podés consultar el estado y la respuesta más abajo.</span>
