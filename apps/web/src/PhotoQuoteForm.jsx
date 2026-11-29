@@ -61,12 +61,6 @@ export default function PhotoQuoteForm({ account }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  useEffect(() => {
-    if (!sent) return;
-    const timer = window.setTimeout(() => setSent(null), 3000);
-    return () => window.clearTimeout(timer);
-  }, [sent]);
-
   function changed() {
     setError('');
     setRequestId(crypto.randomUUID());
@@ -359,7 +353,7 @@ export default function PhotoQuoteForm({ account }) {
                   </p>
                 )}
                 {sent && (
-                  <Alert severity="success" onClose={() => setSent(null)}>
+                  <Alert severity="success" sx={{ backgroundColor: '#c9f4e8', color: '#123e34', '& .MuiAlert-icon': { color: '#146b56' } }} onClose={() => setSent(null)}>
                     Solicitud #{String(sent._id).slice(-6).toUpperCase()} recibida. Podés consultar el estado y la respuesta más abajo.
                   </Alert>
                 )}
