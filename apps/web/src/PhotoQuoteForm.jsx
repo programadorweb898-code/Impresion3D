@@ -22,7 +22,7 @@ export default function PhotoQuoteForm({ account }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(null);
-  const [whatsappUrl, setWhatsappUrl] = useState('');
+  const [whatsappDraft, setWhatsappDraft] = useState(null);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -113,7 +113,7 @@ export default function PhotoQuoteForm({ account }) {
     try {
       const response = await api('/photo-quotes', { method: 'POST', body });
       setSent(response);
-      setWhatsappUrl('');
+      setWhatsappDraft(null);
       if (useWhatsApp) {
         const reference = String(response._id).slice(-6).toUpperCase();
         const message = [
@@ -124,7 +124,7 @@ export default function PhotoQuoteForm({ account }) {
           'La foto de referencia está en la solicitud del sitio.',
         ].filter(Boolean).join('\n');
         const url = 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
-        setWhatsappUrl(url);
+        setWhatsappDraft({ url, requestId: response._id });
         if (whatsappTab && !whatsappTab.closed) whatsappTab.location.replace(url);
       }
       setFile(null);
@@ -350,10 +350,11 @@ export default function PhotoQuoteForm({ account }) {
                   <span aria-hidden="true">↗</span>
                 </button>
                 {error && <p className="error" role="alert">{error}</p>}
-                {whatsappUrl && (
+                {whatsappDraft && (
                   <p className="photo-quote-field-help">
-                    Solicitud guardada. Revisá y enviá el mensaje desde WhatsApp.
-                    {' '}<a href={whatsappUrl} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+                    Solicitud guardada. Descargá la foto y adjuntala en WhatsApp antes de enviar.
+                    {' '}<a href={whatsappDraft.url} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+                    {' · '}<a href={'/api/photo-quotes/' + whatsappDraft.requestId + '/image'} download="referencia.webp">Descargar foto</a>
                   </p>
                 )}
                 {sent && (
