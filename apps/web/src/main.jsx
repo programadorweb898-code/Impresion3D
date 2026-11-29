@@ -28,7 +28,6 @@ import {
   pendingCheckout,
   prepareCheckout,
   clearCheckout,
-  completeCheckout,
 } from './checkout-state.js';
 import { AuthPage } from './AuthPage.jsx';
 import { WhatsAppButton } from './WhatsAppButton.jsx';
@@ -173,7 +172,7 @@ function App() {
       postalCode: '',
     }),
     [navigationVersion, setNavigationVersion] = useState(0);
-  const cart = useCart(user?.id);
+  const cart = useCart(user?.id, setNotice);
   const [authReady, setAuthReady] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const loginDestination = useRef(null);
@@ -615,7 +614,7 @@ function App() {
     scrollTarget.current = null;
     setNavigationVersion((current) => current + 1);
   }
-  function addOfferToCart(line, name) {
+  async function addOfferToCart(line, name) {
     if (!authReady) return;
     if (!user) {
       loginDestination.current = 'offer';
@@ -623,7 +622,7 @@ function App() {
       return;
     }
     try {
-      cart.addOffer(line);
+      await cart.addOffer(line);
       setNotice('');
       setCartToast({
         id: ++toastSequence.current,
@@ -783,16 +782,16 @@ function App() {
     showCart();
     setError('');
   }
-  function editCart(action) {
+  async function editCart(action) {
     if (busy || !user) return;
     try {
-      action();
+      await action();
       setError('');
     } catch (e) {
       setNotice(e.message);
     }
   }
-  function addToCart(product) {
+  async function addToCart(product) {
     if (!authReady) return;
     if (!user) {
       loginDestination.current = view === 'product' ? 'product' : 'catalog';
@@ -802,7 +801,7 @@ function App() {
       return;
     }
     try {
-      cart.add(product._id);
+      await cart.add(product._id);
       setNotice('');
       setCartToast({
         id: ++toastSequence.current,
@@ -819,7 +818,7 @@ function App() {
       openLogin();
       return;
     }
-    if (busy || refreshingCart || cartCatalogError || !cart.items.length)
+    if (busy || cart.saving || refreshingCart || cartCatalogError || !cart.items.length)
       return;
     const byId = new Map(cartProducts.map((p) => [p._id, p]));
     if (cart.items.some((i) => !byId.has(i.productId))) {
@@ -866,13 +865,14 @@ function App() {
       setBusy(false);
       return;
     }
-    // Persist the empty cart before releasing the key of a confirmed order.
+    let cartUpdated = false;
     try {
-      completeCheckout(user.id);
+      await cart.consume(cart.items);
+      cartUpdated = true;
+      clearCheckout(user.id);
     } catch {
-      /* Replaying the saved key remains safe. */
+      /* Keep the checkout key if the cart update could not be confirmed. */
     }
-    cart.clear();
     setCartNotes('');
     setOrders((current) => [
       order,
@@ -881,7 +881,8 @@ function App() {
     setNotice(
       'Pedido #' +
         order._id.slice(-6).toUpperCase() +
-        ' en espera. Coordinaremos disponibilidad, pago y entrega.',
+        ' en espera. Coordinaremos disponibilidad, pago y entrega.' +
+        (cartUpdated ? '' : ' No pudimos actualizar el carrito. Revisá Mis pedidos antes de volver a enviarlo.'),
     );
     setCartOpen(false);
     navigatePage('orders', '/');
@@ -1622,7 +1623,7 @@ function App() {
               setCartOpen(false);
               showCatalog();
             }}
-            busy={busy || !cart.ready}
+            busy={busy || cart.saving || !cart.ready}
             refreshing={refreshingCart}
             catalogError={cartCatalogError}
           />

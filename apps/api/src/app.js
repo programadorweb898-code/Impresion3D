@@ -43,6 +43,7 @@ import {
   createAccountServices,
 } from './account-access.js';
 import { createProfileRouter } from './profile.js';
+import { accountCartRouter } from './account-cart.js';
 export function createApp({
   sessionStore,
   sessionSecret,
@@ -187,6 +188,7 @@ export function createApp({
     req.user = user;
     next();
   };
+  app.use('/api/cart', authenticated, accountCartRouter());
   app.get('/api/health', (_req, res) =>
     res.json({
       status: 'ok',

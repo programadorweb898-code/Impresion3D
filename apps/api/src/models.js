@@ -5,6 +5,8 @@ const userSchema = new Schema(
     name: { type: String, required: true },
     email: { type: String },
     emailVerifiedAt: Date,
+    cartItems: { type: [Schema.Types.Mixed], default: undefined, select: false },
+    cartVersion: { type: Number, select: false },
     verificationRequired: { type: Boolean, default: false },
     verificationTokenHash: { type: String, select: false },
     verificationExpiresAt: { type: Date, select: false },
