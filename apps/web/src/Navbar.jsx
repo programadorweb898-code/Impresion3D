@@ -158,7 +158,7 @@ export function Navbar({
             aria-current={(view === 'catalog' && !showingProcess) || view === 'product' ? 'page' : undefined}
             onClick={() => choose(onCatalog)}
           >
-            Catálogo
+            Inicio
           </button>
           <div className="nav-category-group">
             <button
