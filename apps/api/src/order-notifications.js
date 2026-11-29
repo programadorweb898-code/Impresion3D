@@ -19,7 +19,7 @@ export function createOrderNotifier(env = {}, transport = fetch, kind = 'order')
         email: recipient,
         subject: 'Nueva solicitud de presupuesto #' + reference,
         text: 'Recibiste una solicitud de Diseño personalizado. Revisala en Administración: ' +
-          new URL('/admin', env.WEB_ORIGIN || 'https://somosmundo3d.com.ar').href,
+          new URL('/', env.WEB_ORIGIN || 'https://somosmundo3d.com.ar').href,
         idempotencyKey: 'photo-quote-' + quote._id,
       });
     };
