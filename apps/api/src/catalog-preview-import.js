@@ -11,6 +11,11 @@ export async function importCatalogPreviews(imageStorage) {
   await updateBaptismPhoto(imageStorage);
   await updateBaptismCover(imageStorage);
   await updateCatalogPreviewDimensions();
+
+  await Product.updateOne(
+    { _id: '98fcf02d430cd9384a96ce35', priceCents: 3800000 },
+    { $set: { priceCents: 4500000 }, $inc: { __v: 1 } },
+  );
 }
 
 async function importInitialCatalogPreviews(imageStorage) {
