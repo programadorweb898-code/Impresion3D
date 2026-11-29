@@ -5148,3 +5148,58 @@ html {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* MUI-style filled alert. Persistent: stays on screen until the user dismisses it. */
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+  margin: 12px 0;
+  animation: alert-enter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.alert-message {
+  flex: 1;
+  min-width: 0;
+}
+.alert-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+.alert-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.alert--success {
+  background: #4db6ac; /* verde agua / teal, MUI filled-success style */
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.alert--success .alert-close {
+  color: #fff;
+  opacity: 0.85;
+}
+.alert--success .alert-close:hover,
+.alert--success .alert-close:focus-visible {
+  opacity: 1;
+}
+@keyframes alert-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

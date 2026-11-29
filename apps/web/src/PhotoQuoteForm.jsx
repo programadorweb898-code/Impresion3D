@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { Alert } from './Alert.jsx';
 import PhotoQuotes from './PhotoQuotes.jsx';
 import { siteContact } from './site-content.js';
 
@@ -62,8 +63,8 @@ export default function PhotoQuoteForm({ account }) {
 
   useEffect(() => {
     if (!sent) return;
-    const timeout = window.setTimeout(() => setSent(null), 1500);
-    return () => window.clearTimeout(timeout);
+    const timer = window.setTimeout(() => setSent(null), 3000);
+    return () => window.clearTimeout(timer);
   }, [sent]);
 
   function changed() {
@@ -358,10 +359,9 @@ export default function PhotoQuoteForm({ account }) {
                   </p>
                 )}
                 {sent && (
-                  <div className="photo-quote-success-toast" role="status" aria-live="polite">
-                    <span>Solicitud #{String(sent._id).slice(-6).toUpperCase()} recibida. Podés consultar el estado y la respuesta más abajo.</span>
-                    <button type="button" className="photo-quote-toast-close" aria-label="Cerrar notificación" onClick={() => setSent(null)}>×</button>
-                  </div>
+                  <Alert severity="success" onClose={() => setSent(null)}>
+                    Solicitud #{String(sent._id).slice(-6).toUpperCase()} recibida. Podés consultar el estado y la respuesta más abajo.
+                  </Alert>
                 )}
               </div>
             </form>

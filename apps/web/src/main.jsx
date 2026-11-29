@@ -216,6 +216,7 @@ function App() {
   const scrollTarget = useRef(
     savedScrollPosition() || location.hash.slice(1) || null,
   );
+  const pendingScrollRef = useRef(null);
   const lastHistoryUrl = useRef(null);
   const catalogScrollRestore = useRef(null);
   useLayoutEffect(() => {
@@ -243,6 +244,7 @@ function App() {
     };
   }, []);
   useLayoutEffect(() => {
+    if (pendingScrollRef.current) return;
     const target = scrollTarget.current;
     const html = document.documentElement;
     html.removeAttribute('data-scroll-restoring');
@@ -360,6 +362,12 @@ function App() {
           .then((data) => {
             if (!active) return;
             setProducts(data.products);
+            if (pendingScrollRef.current) {
+              const el = document.getElementById(pendingScrollRef.current);
+              if (el)
+                el.scrollIntoView({ behavior: 'instant', block: 'start' });
+              pendingScrollRef.current = null;
+            }
             setLoadedCatalogKey(catalogQueryKey);
             setCatalogPage((current) => ({
               ...current,
@@ -570,7 +578,8 @@ function App() {
     setView('catalog');
     setError('');
     setNotice('');
-    scrollTarget.current = 'catalogo';
+    scrollTarget.current = null;
+    pendingScrollRef.current = 'catalogo';
     setNavigationVersion((current) => current + 1);
   }
   function requestLogout() {
@@ -1582,7 +1591,12 @@ function App() {
       )}
       {user && !loginPage && (
         <CartDrawer
-          open={cartOpen && (!refreshingCart || cartCatalogError)}
+          // Stay open while editing the cart (changing quantity, removing items,
+          // etc.). Previously `refreshingCart` (recomputed whenever cart.items
+          // changes) forced the drawer closed, which dismissed it right after a
+          // quantity change. Catalog refresh now only shows the "actualizando"
+          // line inside the Cart; the drawer itself stays open.
+          open={cartOpen}
           returnFocusRef={cartButtonRef}
           busy={busy}
           error={error}

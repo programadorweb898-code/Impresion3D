@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { Alert } from './Alert.jsx';
 import DesignRequests from './DesignRequests.jsx';
 export default function DesignRequestForm({ file, dimensions }) {
   const [scale, setScale] = useState(1),
@@ -83,6 +84,13 @@ export default function DesignRequestForm({ file, dimensions }) {
       if (currentFile.current === submittedFile) setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!sent) return;
+    const timer = window.setTimeout(() => setSent(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [sent]);
+
   return (
     <section className="design-request-form">
       <h2>Solicitar presupuesto</h2>
@@ -221,10 +229,9 @@ export default function DesignRequestForm({ file, dimensions }) {
         </p>
       )}
       {sent && (
-        <p role="status" className="notice">
-          Solicitud #{sent._id.slice(-6).toUpperCase()} recibida. Podés
-          consultar su estado más abajo.
-        </p>
+        <Alert severity="success" onClose={() => setSent(null)}>
+          Solicitud #{sent._id.slice(-6).toUpperCase()} recibida. Podés consultar su estado más abajo.
+        </Alert>
       )}
       <dialog
         ref={dialog}
