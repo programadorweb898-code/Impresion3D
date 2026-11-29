@@ -16,7 +16,7 @@ export default function PhotoQuoteForm({ account }) {
   const [approximateSize, setApproximateSize] = useState('');
   const [details, setDetails] = useState('');
   const [method, setMethod] = useState('email');
-  const [email, setEmail] = useState(account?.email || '');
+  const email = user?.email?.trim() || '';
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -28,7 +28,6 @@ export default function PhotoQuoteForm({ account }) {
 
   useEffect(() => {
     setUser(account);
-    setEmail((current) => current || account?.email || '');
   }, [account]);
 
   useEffect(() => {
@@ -38,7 +37,6 @@ export default function PhotoQuoteForm({ account }) {
         .then((account) => {
           if (!active) return;
           setUser(account);
-          setEmail((current) => current || account.email || '');
         })
         .catch(() => {
           if (active) setUser(null);
@@ -82,7 +80,7 @@ export default function PhotoQuoteForm({ account }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (!file || !user || !consent || busy) return;
+    if (!file || !user || !consent || busy || (method === 'email' && !email)) return;
     setBusy(true);
     setError('');
     const metadata = {
@@ -128,7 +126,6 @@ export default function PhotoQuoteForm({ account }) {
       setApproximateSize('');
       setDetails('');
       setMethod('email');
-      setEmail('');
       setPhone('');
       setConsent(false);
       setRequestId(crypto.randomUUID());
@@ -300,12 +297,10 @@ export default function PhotoQuoteForm({ account }) {
                       type="email"
                       autoComplete="email"
                       maxLength={254}
-                      required
                       value={email}
-                      disabled={busy}
-                      onChange={(event) => { setEmail(event.target.value); changed(); }}
+                      readOnly
                     />
-                    <span className="photo-quote-field-help">Usamos este email únicamente para responder la consulta.</span>
+                    <span className="photo-quote-field-help">{email ? 'El presupuesto se enviará al correo de tu cuenta.' : 'Tu cuenta no tiene correo. Elegí WhatsApp para recibir la respuesta.'}</span>
                   </label>
                 ) : (
                   <label>
@@ -340,7 +335,7 @@ export default function PhotoQuoteForm({ account }) {
                 <p className="photo-quote-field-help">
                   La imagen es una referencia. Confirmaremos si es posible imprimir el diseño antes de acordar el precio. Enviar la solicitud no confirma una compra.
                 </p>
-                <button className="photo-quote-submit" type="submit" disabled={busy || !file}>
+                <button className="photo-quote-submit" type="submit" disabled={busy || !file || (method === 'email' && !email)}>
                   {busy ? 'Enviando solicitud…' : 'Solicitar presupuesto'}
                   <span aria-hidden="true">↗</span>
                 </button>

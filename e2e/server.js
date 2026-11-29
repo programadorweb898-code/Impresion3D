@@ -4,16 +4,18 @@ import argon2 from 'argon2';
 import express from 'express';
 import session from 'express-session';
 import { resolve } from 'node:path';
+import { createOrderNotifier, deliverOrderNotifications } from '../apps/api/src/order-notifications.js';
 import { createApp } from '../apps/api/src/app.js';
 import {
   User,
   Product,
   Order,
   SocialIdentity,
+  PhotoQuote,
 } from '../apps/api/src/models.js';
 const mongo = await MongoMemoryServer.create();
 await mongoose.connect(mongo.getUri());
-await Promise.all([User.init(), Order.init(), SocialIdentity.init()]);
+await Promise.all([User.init(), Order.init(), SocialIdentity.init(), PhotoQuote.init()]);
 const user = await User.create({
   name: 'Cliente navegador',
   email: 'browser@example.com',
@@ -91,6 +93,23 @@ host.post('/__test/expire-reauth', async (_req, res) => {
 host.get('/__test/mailbox/:email', (req, res) =>
   res.json(mailbox.get(req.params.email) || null),
 );
+const quoteMessages = [];
+const sendQuote = createOrderNotifier(
+  {
+    ORDER_NOTIFICATION_EMAIL: 'shop-e2e@example.com',
+    RESEND_API_KEY: 'isolated-fixture',
+    EMAIL_FROM: 'shop-e2e@example.com',
+  },
+  async (_url, options) => {
+    quoteMessages.push(JSON.parse(options.body));
+    return new Response('{}', { status: 200 });
+  },
+  'photo_quote',
+);
+host.post('/__test/deliver-quote-notifications', async (_req, res) => {
+  await deliverOrderNotifications(sendQuote, new Date(), PhotoQuote, 'photo_quote');
+  res.json(quoteMessages);
+});
 // Isolated fixtures for offer selection tests, never deployed with the app.
 const offerFixtureIds = [
   '6aebbe01d3ce05ca9019abcc',

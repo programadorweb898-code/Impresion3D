@@ -140,6 +140,11 @@ export function photoQuotesRouter(authenticated) {
       } catch {
         throw invalid('Completá los datos de tu solicitud.');
       }
+      if (raw?.contact?.method === 'email') {
+        const email = req.user.email?.trim().toLowerCase();
+        if (!email) throw invalid('Tu cuenta no tiene correo. Elegí WhatsApp.');
+        raw.contact.value = email;
+      }
       const parsed = metadataSchema.safeParse(raw);
       if (!parsed.success)
         throw invalid(parsed.error.issues[0].message);
