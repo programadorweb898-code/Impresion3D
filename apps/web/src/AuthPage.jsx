@@ -469,7 +469,7 @@ export function AuthPage({
                 {auth === 'register' ? 'Ya tengo cuenta' : 'Crear una cuenta'}
               </button>
             </form>
-            {options?.verification && (
+            {auth === 'register' && options?.verification && (
               <button
                 type="button"
                 className="forgot-link"

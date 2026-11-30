@@ -104,6 +104,15 @@ export function createVerificationRouter({
       return res.status(400).json({ message: 'El enlace ya fue utilizado.' });
     await regenerate(req);
     await save(req);
+    if (services.sendWelcome && user.email) {
+      try {
+        await services.sendWelcome({ email: user.email });
+      } catch {
+        console.error(
+          JSON.stringify({ event: 'welcome_email_delivery_failed' }),
+        );
+      }
+    }
     res.json({
       message:
         'Correo confirmado. Iniciá sesión con la contraseña que acabás de elegir.',

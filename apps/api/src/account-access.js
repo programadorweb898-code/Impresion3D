@@ -51,6 +51,14 @@ export function createAccountServices(env = {}, transport = fetch) {
       (url) =>
         `Recibimos una solicitud para cambiar tu contraseña. Abrí este enlace dentro de los próximos 30 minutos: ${url}\n\nSi no lo solicitaste, ignorá este correo. Tu contraseña no cambió.`,
     ),
+    sendWelcome: sendMail
+      ? ({ email }) =>
+          sendMail({
+            email,
+            subject: 'Bienvenido a impresión3D',
+            text: `¡Bienvenido a impresión3D!\n\nTu cuenta ya está confirmada. Gracias por registrarte.\n\nAhora podés explorar el catálogo, pedir impresiones y gestionar tus pedidos desde tu perfil.`,
+          })
+      : null,
     providers,
     fetch: transport,
     facebookVersion: env.FACEBOOK_GRAPH_VERSION || 'v23.0',
