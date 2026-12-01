@@ -156,6 +156,7 @@ function App() {
     [authMessage, setAuthMessage] = useState(''),
     [notice, setNotice] = useState(''),
     [cartToast, setCartToast] = useState(null),
+    [authToast, setAuthToast] = useState(null),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
     [category, setCategory] = useState(() => catalogContext().category),
@@ -179,6 +180,7 @@ function App() {
   const offerDrafts = useRef({});
   const toastSequence = useRef(0);
   const dismissCartToast = useCallback(() => setCartToast(null), []);
+  const dismissAuthToast = useCallback(() => setAuthToast(null), []);
   useEffect(() => {
     if (!user?.id) {
       setCartDelivery({
@@ -741,23 +743,44 @@ function App() {
       setAuthMessage('');
       closeAuth();
       setAuthReady(true);
-      if (loginDestination.current === 'cart') {
-        showCart();
+      if (auth === 'register') {
+        setAuthToast({
+          id: ++toastSequence.current,
+          message: 'Cuenta creada exitosamente.',
+          severity: 'success',
+        });
+      } else {
+        if (loginDestination.current === 'cart') {
+          showCart();
+        }
+        if (loginDestination.current === 'profile') openProfile();
+        if (loginDestination.current === 'product' && detailId)
+          openProduct(detailId, true);
+        if (loginDestination.current === 'offer' && detailId)
+          openOffer(detailId, true);
+        loginDestination.current = null;
+        setNotice('Ya podés armar tu carrito y consultar tus pedidos.');
       }
-      if (loginDestination.current === 'profile') openProfile();
-      if (loginDestination.current === 'product' && detailId)
-        openProduct(detailId, true);
-      if (loginDestination.current === 'offer' && detailId)
-        openOffer(detailId, true);
-      loginDestination.current = null;
-      setNotice('Ya podés armar tu carrito y consultar tus pedidos.');
     } catch (e) {
       // En el login usamos un mensaje genérico y no exponemos la referencia de la solicitud.
-      setError(
-        auth === 'login' && e.status === 401
-          ? 'Usuario o contraseña incorrecta'
-          : e.message,
-      );
+      const isLoginError =
+        auth === 'login' && (e.status === 401 || e.status === 403);
+      if (isLoginError) {
+        setAuthToast({
+          id: ++toastSequence.current,
+          message:
+            e.status === 403
+              ? e.message
+              : 'Credenciales incorrectas.',
+          severity: 'error',
+        });
+      } else {
+        setError(
+          auth === 'login' && e.status === 401
+            ? 'Usuario o contraseña incorrecta'
+            : e.message,
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -1635,6 +1658,14 @@ function App() {
           key={cartToast.id}
           message={cartToast.message}
           onDismiss={dismissCartToast}
+        />
+      )}
+      {!loginPage && authToast && (
+        <Toast
+          key={authToast.id}
+          message={authToast.message}
+          severity={authToast.severity}
+          onDismiss={dismissAuthToast}
         />
       )}
       {logoutPrompt && (

@@ -21,6 +21,7 @@ const userSchema = new Schema(
     emailChangeExpiresAt: { type: Date, select: false },
     emailChangeRequestedAt: { type: Date, select: false },
     role: { type: String, enum: ['customer', 'admin'], default: 'customer' },
+    active: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

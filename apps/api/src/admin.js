@@ -3,10 +3,11 @@ import { pageNumber, pageMetadata, catalogPageSize as limit } from './pagination
 import { validate } from './http-validation.js';
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { cloudinaryFailure } from './cloudinary-errors.js';
 import { imageUpload, normalizeImage } from './images.js';
 import { rateLimit } from 'express-rate-limit';
-import { Product, Order } from './models.js';
+import { Product, Order, User } from './models.js';
 import {
   productSchema,
   productUpdateSchema,
@@ -162,6 +163,48 @@ export function createAdminRouter({
           message: 'El pedido cambió. Actualizá la lista antes de guardar.',
         });
       res.json(order);
+    },
+  );
+
+  adminRouter.get('/users', async (req, res) => {
+    const page = pageNumber(req, res);
+    if (!page) return;
+    const [users, total] = await Promise.all([
+      User.find()
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .select('name email role active createdAt')
+        .lean(),
+      User.countDocuments(),
+    ]);
+    res.json({
+      users,
+      ...pageMetadata(page, total),
+    });
+  });
+
+  adminRouter.patch(
+    '/users/:id/active',
+    validate(
+      z
+        .object({ active: z.boolean() })
+        .strict(),
+    ),
+    async (req, res) => {
+      const user = await User.findOneAndUpdate(
+        { _id: req.params.id },
+        { $set: { active: req.body.active } },
+        { new: true },
+      ).select('name email role active');
+      if (!user)
+        return res.status(404).json({ message: 'Usuario no encontrado' });
+      res.json({
+        user,
+        message: user.active
+          ? 'Usuario activado.'
+          : 'Usuario dado de baja.',
+      });
     },
   );
 

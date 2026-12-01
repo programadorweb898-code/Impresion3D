@@ -325,5 +325,23 @@ export function createProfileRouter({
       });
     },
   );
+  router.post(
+    '/deactivate',
+    authLimit,
+    async (req, res) => {
+      const user = await User.findOneAndUpdate(
+        { _id: req.user._id },
+        { $set: { active: false } },
+        { new: true },
+      ).select('+passwordHash +authVersion');
+      if (!user)
+        return res.status(404).json({ message: 'Cuenta no encontrada.' });
+      // Cerrar la sesión activa al darse de baja.
+      await regenerate(req);
+      req.session.userId = undefined;
+      await save(req);
+      res.json({ message: 'Tu cuenta fue dada de baja. Tus datos se conservan.' });
+    },
+  );
   return router;
 }

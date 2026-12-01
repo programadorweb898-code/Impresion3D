@@ -1,0 +1,12 @@
+{
+  "mcp": {
+    "conversation-memory": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "conversation-memory-mcp"
+      ]
+    }
+  }
+}

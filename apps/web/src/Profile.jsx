@@ -201,6 +201,27 @@ export function Profile({
         <button className="outline" disabled={busy} onClick={onLogout}>
           Cerrar sesión
         </button>
+        <button
+          className="outline danger"
+          disabled={busy}
+          onClick={() => {
+            if (
+              window.confirm(
+                '¿Estás seguro? Tu cuenta se dará de baja y no podrás ingresar, pero tus datos se conservarán.',
+              )
+            ) {
+              api('/profile/deactivate', { method: 'POST' })
+                .then(() => {
+                  setMessage('Tu cuenta fue dada de baja.');
+                  onLogout();
+                })
+                .catch((e) => setError(e.message))
+                .finally(() => setBusy(false));
+            }
+          }}
+        >
+          Darme de baja
+        </button>
       </div>
       {error && (
         <p className="error" role="alert">

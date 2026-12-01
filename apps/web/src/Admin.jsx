@@ -114,6 +114,8 @@ export function Admin({ onCatalogChange }) {
     [products, setProducts] = useState([]),
     [operations, setOperations] = useState(null),
     [data, setData] = useState({ orders: [], page: 1, pages: 1, total: 0 }),
+    [users, setUsers] = useState({ users: [], page: 1, pages: 1, total: 0 }),
+    [usersLoading, setUsersLoading] = useState(false),
     [editing, setEditing] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -155,6 +157,17 @@ export function Admin({ onCatalogChange }) {
       setLoading(false);
     }
   }
+  async function loadUsers(page = 1) {
+    setUsersLoading(true);
+    try {
+      const result = await api('/admin/users?page=' + page);
+      setUsers(result);
+    } catch (cause) {
+      setError(cause?.message || 'No pudimos cargar los usuarios.');
+    } finally {
+      setUsersLoading(false);
+    }
+  }
   async function loadProducts(reset = false) {
     if (!reset && (!hasMore || productsLoading)) return;
     setProductsLoading(true);
@@ -183,6 +196,7 @@ export function Admin({ onCatalogChange }) {
   }
   useEffect(() => {
     void load();
+    void loadUsers(true);
     void loadProducts(true);
   }, []);
   async function saveOrder(id, body) {
@@ -196,6 +210,24 @@ export function Admin({ onCatalogChange }) {
       });
       await load(data.page);
       setNotice('Seguimiento actualizado.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function toggleUserActive(id, active) {
+    setBusy(true);
+    setError('');
+    try {
+      await api('/admin/users/' + id + '/active', {
+        method: 'PATCH',
+        body: JSON.stringify({ active }),
+      });
+      await loadUsers(users.page);
+      setNotice(
+        active ? 'Usuario activado.' : 'Usuario dado de baja.',
+      );
     } catch (e) {
       setError(e.message);
     } finally {
@@ -303,6 +335,13 @@ export function Admin({ onCatalogChange }) {
           Estado del servicio
         </button>
         <button
+          aria-pressed={tab === 'users'}
+          className={tab === 'users' ? 'active' : ''}
+          onClick={() => setTab('users')}
+        >
+          Usuarios
+        </button>
+        <button
           disabled={busy || loading || productsLoading}
           onClick={() => {
             setError('');
@@ -369,6 +408,78 @@ export function Admin({ onCatalogChange }) {
             <p className="small">Versión: {operations.commit.slice(0, 7)}</p>
           )}
         </section>
+      ) : tab === 'users' ? (
+        <>
+          <p>
+            {users.total} usuarios · Página {users.page} de {users.pages}
+          </p>
+          {users.users.length ? (
+            <table className="admin-users">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Correo</th>
+                  <th>Rol</th>
+                  <th>Estado</th>
+                  <th>Creado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.users.map((u) => (
+                  <tr key={u._id}>
+                    <td>{u.name}</td>
+                    <td>{u.email || 'Sin correo'}</td>
+                    <td>{u.role}</td>
+                    <td>
+                      <span
+                        className={
+                          'user-status ' + (u.active ? 'active' : 'inactive')
+                        }
+                      >
+                        {u.active ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </td>
+                    <td>{new Date(u.createdAt).toLocaleDateString('es-AR')}</td>
+                    <td>
+                      <button
+                        className="outline"
+                        onClick={() =>
+                          toggleUserActive(u._id, !u.active)
+                        }
+                        disabled={busy}
+                      >
+                        {u.active ? 'Dar de baja' : 'Activar'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="empty">No hay usuarios registrados.</p>
+          )}
+          <div className="filters">
+            <button
+              disabled={users.page <= 1 || usersLoading || busy}
+              onClick={() =>
+                loadUsers(users.page - 1).catch((e) => setError(e.message))
+              }
+            >
+              Anterior
+            </button>
+            <button
+              disabled={
+                users.page >= users.pages || usersLoading || busy
+              }
+              onClick={() =>
+                loadUsers(users.page + 1).catch((e) => setError(e.message))
+              }
+            >
+              Siguiente
+            </button>
+          </div>
+        </>
       ) : tab === 'orders' ? (
         <>
           <p>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export function Toast({ message, onDismiss }) {
+export function Toast({ message, onDismiss, severity = 'success' }) {
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setClosing(true), 2800);
+    const timer = setTimeout(() => setClosing(true), 3000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -15,10 +15,12 @@ export function Toast({ message, onDismiss }) {
     return () => clearTimeout(timer);
   }, [closing, onDismiss]);
 
+  const isError = severity === 'error';
+
   return createPortal(
     <div className="toast-region">
       <div
-        className={'toast' + (closing ? ' is-closing' : '')}
+        className={'toast toast--' + severity + (closing ? ' is-closing' : '')}
         role="status"
         aria-live="polite"
         aria-atomic="true"
@@ -33,12 +35,18 @@ export function Toast({ message, onDismiss }) {
           strokeWidth="1.8"
           aria-hidden="true"
         >
-          <circle cx="12" cy="12" r="9" />
-          <path
-            d="m8 12 2.5 2.5L16 9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {isError ? (
+            <path d="m6 6 12 12m-12 12L18 6" strokeLinecap="round" />
+          ) : (
+            <>
+              <circle cx="12" cy="12" r="9" />
+              <path
+                d="m8 12 2.5 2.5L16 9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </>
+          )}
         </svg>
         <span className="toast-message">{message}</span>
         <button

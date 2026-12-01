@@ -266,6 +266,12 @@ export function createApp({
         return res
           .status(401)
           .json({ message: 'Correo o contraseña incorrectos' });
+      if (!user.active)
+        return res.status(403).json({
+          code: 'ACCOUNT_INACTIVE',
+          message:
+            'Tu cuenta está dada de baja. Contactanos si querés volver a activarla.',
+        });
       if (user.verificationRequired)
         return res.status(403).json({
           code: 'EMAIL_UNVERIFIED',
