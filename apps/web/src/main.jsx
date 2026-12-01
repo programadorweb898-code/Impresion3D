@@ -736,7 +736,16 @@ function App() {
       });
       if (result.verificationRequired) {
         setAuth('login');
-        setAuthMessage(result.message);
+        if (auth === 'register') {
+          setAuthToast({
+            id: ++toastSequence.current,
+            message: 'Cuenta creada exitosamente.',
+            severity: 'success',
+          });
+          setAuthMessage('');
+        } else {
+          setAuthMessage(result.message);
+        }
         return;
       }
       setUser(result);
