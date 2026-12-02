@@ -86,7 +86,6 @@ export function AuthPage({
   );
   const [options, setOptions] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
-  const [message, setMessage] = useState('');
   const [providerError] = useState(() =>
     new URLSearchParams(location.search).get('authError'),
   );
@@ -142,7 +141,6 @@ export function AuthPage({
         setToken(nextToken);
         setMode(params.has('verify') ? 'verify' : 'reset');
         setLocalError('');
-        setMessage('');
         window.history.replaceState(window.history.state, '', '/login');
       }
     };
@@ -152,7 +150,6 @@ export function AuthPage({
   function changeMode(next) {
     setMode(next);
     setLocalError('');
-    setMessage('');
     clearError();
   }
   async function leaveConfirmation(next) {
@@ -162,8 +159,9 @@ export function AuthPage({
       setConfirmation(null);
       changeMode(next);
       if (next === 'forgot')
-        setMessage(
+        onAuthToast?.(
           'Recuperá tu contraseña y después volvé a elegir Continuar con Google.',
+          'success',
         );
     } catch (e) {
       setLocalError(e.message);
@@ -215,7 +213,6 @@ export function AuthPage({
     }
     setWorking(true);
     setLocalError('');
-    setMessage('');
     try {
       const response = await api(
         '/auth/' +
@@ -234,7 +231,6 @@ export function AuthPage({
           ),
         },
       );
-      setMessage(response.message);
       onAuthToast?.(response.message, 'success');
       if (['reset', 'verify'].includes(mode)) {
         setMode('account');
@@ -269,11 +265,6 @@ export function AuthPage({
                       ? 'Creá tu cuenta'
                       : 'Qué bueno verte'}
         </h1>
-        {(message || accountMessage) && (
-          <p role="status" className="auth-message">
-            {message || accountMessage}
-          </p>
-        )}
         {mode === 'confirm-google' && confirmation ? (
           <>
             <p className="auth-intro">
@@ -464,7 +455,6 @@ export function AuthPage({
                 onClick={() => {
                   setAuth(auth === 'register' ? 'login' : 'register');
                   setLocalError('');
-                  setMessage('');
                   clearError();
                 }}
               >

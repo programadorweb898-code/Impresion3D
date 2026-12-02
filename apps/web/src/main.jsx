@@ -153,7 +153,6 @@ function App() {
     [loggingOut, setLoggingOut] = useState(false),
     [logoutError, setLogoutError] = useState(''),
     [error, setError] = useState(''),
-    [authMessage, setAuthMessage] = useState(''),
     [notice, setNotice] = useState(''),
     [cartToast, setCartToast] = useState(null),
     [authToast, setAuthToast] = useState(null),
@@ -686,7 +685,6 @@ function App() {
       navigatePage('login', '/login', { replace: true });
       setLoginPage(true);
       setAuth('login');
-      setAuthMessage('');
       setView('catalog');
       setDetailId(null);
       setCartOpen(false);
@@ -747,14 +745,12 @@ function App() {
             message: 'Cuenta creada exitosamente.',
             severity: 'success',
           });
-          setAuthMessage('');
         } else {
           showAuthToast(result.message, 'error');
         }
         return;
       }
       setUser(result);
-      setAuthMessage('');
       closeAuth();
       setAuthReady(true);
       if (auth === 'register') {
@@ -1675,7 +1671,7 @@ function App() {
           onDismiss={dismissCartToast}
         />
       )}
-      {!loginPage && authToast && (
+      {authToast && (
         <Toast
           key={authToast.id}
           message={authToast.message}
@@ -1763,10 +1759,9 @@ function App() {
           setAuth={setAuth}
           submitAuth={submitAuth}
           error={error}
-          accountMessage={authMessage}
+          accountMessage={''}
           clearError={() => {
             setError('');
-            setAuthMessage('');
             setAuthToast(null);
           }}
           busy={busy}
