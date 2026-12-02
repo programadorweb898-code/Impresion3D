@@ -181,6 +181,11 @@ function App() {
   const toastSequence = useRef(0);
   const dismissCartToast = useCallback(() => setCartToast(null), []);
   const dismissAuthToast = useCallback(() => setAuthToast(null), []);
+  const showAuthToast = useCallback(
+    (message, severity = 'error') =>
+      setAuthToast({ id: ++toastSequence.current, message, severity }),
+    [],
+  );
   useEffect(() => {
     if (!user?.id) {
       setCartDelivery({
@@ -725,7 +730,7 @@ function App() {
       auth === 'register' ? registerSchema : loginSchema
     ).safeParse(raw);
     if (!parsed.success) {
-      setError(validationMessage(parsed.error.issues[0]));
+      showAuthToast(validationMessage(parsed.error.issues[0]), 'error');
       return;
     }
     setBusy(true);
@@ -744,7 +749,7 @@ function App() {
           });
           setAuthMessage('');
         } else {
-          setAuthMessage(result.message);
+          showAuthToast(result.message, 'error');
         }
         return;
       }
@@ -784,10 +789,11 @@ function App() {
           severity: 'error',
         });
       } else {
-        setError(
+        showAuthToast(
           auth === 'login' && e.status === 401
             ? 'Usuario o contraseña incorrecta'
             : e.message,
+          'error',
         );
       }
     } finally {
@@ -1761,8 +1767,10 @@ function App() {
           clearError={() => {
             setError('');
             setAuthMessage('');
+            setAuthToast(null);
           }}
           busy={busy}
+          onAuthToast={showAuthToast}
         />
       )}
     </>

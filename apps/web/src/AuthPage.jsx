@@ -69,6 +69,7 @@ export function AuthPage({
   accountMessage,
   clearError,
   busy,
+  onAuthToast,
 }) {
   const [token, setToken] = useState(
     () =>
@@ -166,6 +167,7 @@ export function AuthPage({
         );
     } catch (e) {
       setLocalError(e.message);
+      onAuthToast?.(e.message, 'error');
     } finally {
       setWorking(false);
     }
@@ -183,6 +185,7 @@ export function AuthPage({
       window.location.assign('/');
     } catch (e) {
       setLocalError(e.message);
+      onAuthToast?.(e.message, 'error');
       if (e.code === 'GOOGLE_CONFIRMATION_EXPIRED') {
         setConfirmation(null);
         setMode('account');
@@ -199,12 +202,14 @@ export function AuthPage({
       form.password !== form.confirmPassword
     ) {
       setLocalError('Las contraseñas no coinciden.');
+      onAuthToast?.('Las contraseñas no coinciden.', 'error');
       return;
     }
     if (['reset', 'verify'].includes(mode)) {
       const validation = newPasswordSchema.safeParse(form.password);
       if (!validation.success) {
         setLocalError(validation.error.issues[0].message);
+        onAuthToast?.(validation.error.issues[0].message, 'error');
         return;
       }
     }
@@ -230,12 +235,14 @@ export function AuthPage({
         },
       );
       setMessage(response.message);
+      onAuthToast?.(response.message, 'success');
       if (['reset', 'verify'].includes(mode)) {
         setMode('account');
         setAuth('login');
       }
     } catch (e) {
       setLocalError(e.message);
+      onAuthToast?.(e.message, 'error');
     } finally {
       setWorking(false);
     }
@@ -262,11 +269,6 @@ export function AuthPage({
                       ? 'Creá tu cuenta'
                       : 'Qué bueno verte'}
         </h1>
-        {(localError || error) && (
-          <p role="alert" className="error">
-            {localError || error}
-          </p>
-        )}
         {(message || accountMessage) && (
           <p role="status" className="auth-message">
             {message || accountMessage}
