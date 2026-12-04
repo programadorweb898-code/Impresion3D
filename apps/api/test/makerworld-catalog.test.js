@@ -39,8 +39,23 @@ test('30 diseños distintos con uso comercial, dos imágenes y precios corregido
       692815: 800000,
       USf322bfb4e972c7: 500000,
       1486060: 200000,
+      2280729: 200000,
+      479663: 500000,
+      914894: 500000,
+      769733: 280000,
+      13128: 170000,
+      160651: 700000,
+      2868843: 200000,
+      196347: 100000,
+      13127: 300000,
+      35259: 1200000,
+      145302: 200000,
+      3330650: 350000,
+      1526699: 17000000,
+      633095: 2500000,
+      2320874: 300000,
     };
-    assert.equal(p.priceCents, correctedPrices[p.source.id] ?? 1000000);
+    assert.equal(p.priceCents, correctedPrices[p.source.id] ?? 1000000, p.name);
     assert.equal(p.currency, 'ARS');
     assert.equal(
       p.source.license,
