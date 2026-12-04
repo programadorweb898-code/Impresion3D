@@ -20,3 +20,7 @@ services:
         generateValue: true
       - key: MONGODB_URI
         sync: false
+      - key: SENTRY_DSN
+      - key: SENTRY_ORG
+      - key: SENTRY_PROJECT
+      - key: SENTRY_AUTH_TOKEN

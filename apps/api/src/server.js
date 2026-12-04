@@ -72,8 +72,10 @@ const env = z
       .enum(['development', 'production', 'test'])
       .default('development'),
     TRUST_PROXY: z.enum(['0', '1']).default('0'),
+    SENTRY_DSN: z.string().url().optional(),
   })
   .parse(process.env);
+
 const imageStorage = createImageStorage({
   cloudName: env.CLOUDINARY_CLOUD_NAME,
   apiKey: env.CLOUDINARY_API_KEY,
@@ -158,6 +160,7 @@ const app = createApp({
   buildCommit: process.env.RENDER_GIT_COMMIT,
   production: env.NODE_ENV === 'production',
   trustProxy: env.TRUST_PROXY === '1',
+  sentryDsn: env.SENTRY_DSN,
 });
 const server = app.listen(env.PORT, '0.0.0.0', () =>
   console.log(`API disponible en puerto ${env.PORT}`),

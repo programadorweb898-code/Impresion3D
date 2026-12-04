@@ -16,6 +16,7 @@ import { legalPageFromPath } from '@impresion3d/shared';
 import { renderLegalDocument } from './legal-pages.js';
 import { observePublicDocuments } from './public-document-requests.js';
 import mongoose from 'mongoose';
+import * as Sentry from '@sentry/node';
 import helmet from 'helmet';
 import session from 'express-session';
 import { rateLimit } from 'express-rate-limit';
@@ -56,8 +57,14 @@ export function createApp({
   notifyOrder,
   buildCommit,
   shippingService = createShippingService(),
+  sentryDsn = undefined,
 }) {
   const app = express();
+  Sentry.init({
+    dsn: sentryDsn,
+    environment: production ? 'production' : 'development',
+    release: buildCommit,
+  });
   app.use(observePublicDocuments());
   app.use('/api', (req, res, next) => {
     req.requestId = randomUUID();
@@ -473,6 +480,7 @@ export function createApp({
       res.sendFile(path.join(staticDirectory, 'index.html'));
     });
   }
+  app.use(Sentry.expressErrorHandler());
   app.use((err, req, res, _next) => {
     if (err.photoQuoteError)
       return res.status(400).json({ message: err.message });

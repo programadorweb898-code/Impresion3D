@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@impresion3d/shared": "*",
+    "@sentry/react": "^11.23.0",
+    "@sentry/vite-plugin": "^11.23.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "saxes": "^6.0.0",

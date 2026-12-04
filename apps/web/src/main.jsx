@@ -22,7 +22,19 @@ import {
 } from '@impresion3d/shared';
 import './styles.css';
 import { api } from './api.js';
+import * as Sentry from '@sentry/react';
 import { Cart } from './Cart.jsx';
+
+if (import.meta.env.VITE_SENTRY_DSN) {
+  Sentry.init({
+    dsn: import.meta.env.VITE_SENTRY_DSN,
+    environment: import.meta.env.MODE,
+    release: import.meta.env.VITE_SENTRY_RELEASE,
+    integrations: [Sentry.browserTracingIntegration()],
+    tracesSampleRate:
+      import.meta.env.MODE === 'development' ? 1.0 : 0.1,
+  });
+}
 import { useCart } from './useCart.js';
 import {
   pendingCheckout,

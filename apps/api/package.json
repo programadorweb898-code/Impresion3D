@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@impresion3d/shared": "*",
+    "@sentry/node": "^11.23.0",
     "argon2": "^0.44.0",
     "cloudinary": "^2.11.0",
     "connect-mongo": "^5.1.0",
