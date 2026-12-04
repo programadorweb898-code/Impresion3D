@@ -109,12 +109,20 @@ test('validaciones: imagen auténtica, datos y consentimiento de contacto', asyn
   assert.equal((await send(other, metadata({ contactConsent: false }))).status, 400);
   assert.equal((await send(other, metadata({ quantity: 0 }))).status, 400);
   assert.equal((await send(other, metadata({ contact: { method: 'whatsapp', value: '011123456' } }))).status, 400);
-  assert.equal((await send(other, metadata({ contact: { method: 'email', value: 'sin-arroba' } }))).status, 400);
   assert.equal((await send(other, metadata(), Buffer.from('not really an image'))).status, 400);
-  const emailAgent = await register('photo-email@example.com');
-  const email = await send(emailAgent, metadata({ contact: { method: 'email', value: 'cliente@example.com' } }));
+});
+
+test('la cotización por email usa el correo de la cuenta, no el enviado en el formulario', async () => {
+  const accountEmail = 'photo-email@example.com';
+  const emailAgent = await register(accountEmail);
+  const data = metadata({
+    contact: { method: 'email', value: 'otro-correo@example.com' },
+  });
+  const email = await send(emailAgent, data);
   assert.equal(email.status, 201);
-  assert.equal(email.body.contact.method, 'email');
+  assert.deepEqual(email.body.contact, { method: 'email', value: accountEmail });
+  const saved = await PhotoQuote.findOne({ requestId: data.requestId }).lean();
+  assert.equal(saved?.contact.value, accountEmail);
 });
 
 test('administración ve consulta, responde con control de versión; cliente ve respuesta', async () => {
