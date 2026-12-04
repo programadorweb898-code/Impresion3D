@@ -92,7 +92,12 @@ export function createApp({
       contentSecurityPolicy: {
         directives: {
           imgSrc: ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
-          connectSrc: ["'self'", 'blob:', 'https://res.cloudinary.com'],
+          connectSrc: [
+            "'self'",
+            'blob:',
+            'https://res.cloudinary.com',
+            'https://o4511288381538304.ingest.us.sentry.io',
+          ],
         },
       },
     }),
