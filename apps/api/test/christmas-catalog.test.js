@@ -30,9 +30,14 @@ test('diez diseños de Navidad distintos, comerciales, con dos fotos y precios v
     new Set([...previous, ...catalog].map((p) => p.source.id)).size,
     40,
   );
+  const pricesBySource = {
+    1998883: 1500000,
+    746218: 2200000,
+    840834: 1070000,
+  };
   for (const p of catalog) {
     assert.equal(p.category, 'Navidad');
-    assert.equal(p.priceCents, p.source.id === '1998883' ? 1500000 : 1000000);
+    assert.equal(p.priceCents, pricesBySource[p.source.id] ?? 1000000, p.name);
     assert.equal(p.currency, 'ARS');
     assert.equal(p.source.license, 'CC0-1.0');
     assert.equal(p.model, undefined);
