@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import { test, expect } from '@playwright/test';
 import { loginDesign } from './design-auth.js';
 
 const origin = 'http://127.0.0.1:3100';
-const photo = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+ZsAAAAASUVORK5CYII=',
-  'base64',
-);
+const photo = () => sharp({
+  create: { width: 160, height: 120, channels: 3, background: '#8244bb' },
+}).png().toBuffer();
 
 async function submit(request, path, options) {
   const token = (await (await request.get('/api/csrf')).json()).token;
@@ -36,13 +36,14 @@ test('presupuestos por correo y WhatsApp guardan la foto y avisan al comercio', 
   await expect(email).not.toBeEditable();
 
   const quotes = [];
+  const photoBuffer = await photo();
   for (const contact of [
     { method: 'email', value: 'otro@example.com' },
     { method: 'whatsapp', value: '11 5555-5555' },
   ]) {
     const response = await submit(page.request, '/api/photo-quotes', {
       multipart: {
-        image: { name: 'referencia.png', mimeType: 'image/png', buffer: photo },
+        image: { name: 'referencia.png', mimeType: 'image/png', buffer: photoBuffer },
         metadata: JSON.stringify({
           requestId: randomUUID(),
           quantity: 2,
