@@ -66,13 +66,19 @@ test('presupuestos por correo y WhatsApp guardan la foto y avisan al comercio', 
     quotes.push(quote);
   }
 
-  const mailbox = await (await request.post('/__test/deliver-quote-notifications')).json();
-  const repeated = await (await request.post('/__test/deliver-quote-notifications')).json();
-  expect(repeated).toEqual(mailbox);
-  for (const quote of quotes) {
-    const subject = 'Nueva solicitud de presupuesto #' + quote._id.slice(-6).toUpperCase();
-    const messages = mailbox.filter((mail) => mail.subject === subject);
-    expect(messages).toHaveLength(1);
-    expect(messages[0].to).toContain('shop-e2e@example.com');
+  const subjects = quotes.map((quote) =>
+    'Nueva solicitud de presupuesto #' + quote._id.slice(-6).toUpperCase());
+  async function notificationTick() {
+    const result = await request.post('/__test/deliver-quote-notifications');
+    await expect(result).toBeOK();
+    const mailbox = await result.json();
+    return subjects.map((subject) =>
+      mailbox.filter((mail) => mail.subject === subject).map(({ to }) => to));
   }
+  // The worker handles up to five items per tick; earlier tests also submit
+  // quotes. Count only the messages produced by these two requests.
+  const expected = [[['shop-e2e@example.com']], [['shop-e2e@example.com']]];
+  await expect.poll(notificationTick).toEqual(expected);
+  // An extra tick must not send either notification a second time.
+  expect(await notificationTick()).toEqual(expected);
 });

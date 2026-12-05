@@ -293,26 +293,19 @@ test('aviso del carrito sigue visible al scrollear, reemplaza mensajes y desapar
     animations: 'disabled',
   });
   await page.clock.fastForward(1800);
-  await page
-    .locator('.product-card')
-    .nth(9)
-    .getByRole('button', { name: 'Agregar al carrito' })
-    .click();
-  await expect(toast).toContainText('Agregaste Pieza 09 al carrito.');
+  const nextCard = page.locator('.product-card').nth(9);
+  const nextProduct = await nextCard.getByRole('heading').innerText();
+  await nextCard.getByRole('button', { name: 'Agregar al carrito' }).click();
+  await expect(toast).toContainText('Agregaste ' + nextProduct + ' al carrito.');
   await expect(toast).toHaveCount(1);
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 100));
-  await toast.evaluate((node) => {
-    window.cartToastExitAnimation = null;
-    new MutationObserver(() => {
-      if (node.classList.contains('is-closing'))
-        window.cartToastExitAnimation = getComputedStyle(node).animationName;
-    }).observe(node, { attributes: true, attributeFilter: ['class'] });
-  });
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 200));
   await page.clock.runFor(1300);
   await expect(toast).not.toHaveClass(/is-closing/);
-  await page.clock.runFor(2200);
+  await page.clock.runFor(1700);
+  await expect(toast).toHaveClass(/is-closing/);
+  await expect(toast).toHaveCSS('animation-name', 'toast-exit');
+  await page.clock.runFor(250);
   await expect(toast).toHaveCount(0);
-  expect(await page.evaluate(() => window.cartToastExitAnimation)).toBe('toast-exit');
 });
 test('aviso del carrito respeta movimiento reducido y permite cierre manual', async ({
   page,
@@ -446,6 +439,29 @@ test('pedido con respuesta perdida conserva clave y comentarios al recargar; his
   await expect(page.locator('.orders article.order').first()).toContainText(
     '100,50',
   );
+});
+test('el catálogo espera el carrito de la cuenta antes de permitir agregar', async ({ page }) => {
+  let releaseCart;
+  const cartReady = new Promise((resolve) => { releaseCart = resolve; });
+  await page.route('**/api/cart', async (route) => {
+    if (route.request().method() === 'GET') await cartReady;
+    await route.continue();
+  });
+  try {
+    const loadingCart = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/api/cart' && request.method() === 'GET');
+    await login(page);
+    await loadingCart;
+    const add = page.locator('.product-card').first()
+      .getByRole('button', { name: 'Agregar al carrito', exact: true });
+    await expect(add).toBeDisabled();
+    releaseCart();
+    await expect(add).toBeEnabled();
+    await add.click();
+    await expect(page.getByRole('button', { name: 'Abrir carrito, 1 productos', exact: true })).toBeVisible();
+  } finally {
+    releaseCart();
+  }
 });
 test('carrito combina páginas y recupera disponibilidad al volver a iniciar sesión', async ({
   page,
