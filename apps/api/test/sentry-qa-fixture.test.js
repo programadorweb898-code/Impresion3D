@@ -7,3 +7,5 @@ const totalCentavos = (unitPrice, quantity) => unitPrice * quantity;
 test('[QA Sentry] aplica el precio unitario a cada unidad', () => {
   assert.equal(totalCentavos(2500, 3), 7500);
 });
+
+// QA pilot only: verified commit for manual draft-PR check.
