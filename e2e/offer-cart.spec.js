@@ -125,6 +125,7 @@ test('bolas seleccionan colores y cantidad exacta; llaveros aplican precio por c
   await expect(page.locator('.offer-detail-total')).toContainText('20.000');
   await page.getByLabel('Cantidad de Rojo', { exact: true }).selectOption('6');
   await add.click();
+  await expect(page.getByRole('button', { name: 'Actualizar selección del carrito' })).toBeVisible();
   await page.goto('/descripction/oferta/llaveros');
   await page
     .getByRole('checkbox', { name: 'Elegir Llavero Malvinas', exact: true })
@@ -134,6 +135,7 @@ test('bolas seleccionan colores y cantidad exacta; llaveros aplican precio por c
     .selectOption('5');
   await expect(page.locator('.offer-detail-total')).toContainText('10.000');
   await add.click();
+  await expect(page.getByRole('button', { name: 'Actualizar selección del carrito' })).toBeVisible();
   await cart(page);
   await expect(page.getByRole('dialog')).toContainText('25.000');
   await expect(page.getByRole('dialog')).toContainText('Rojo × 6');

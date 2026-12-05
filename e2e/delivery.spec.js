@@ -43,10 +43,10 @@ test('el carrito cotiza entrega propia y guarda el total con envío', async ({
     cart.getByRole('button', { name: 'Enviar pedido', exact: true }),
   ).toBeDisabled();
   await quoteDelivery(page);
-  await cart.getByLabel('Buscar localidad', { exact: true }).fill('moron');
-  await expect(cart.getByLabel('Localidad', { exact: true })).toContainText(
-    'Morón',
-  );
+  const locality = cart.getByLabel('Localidad', { exact: true });
+  const selected = locality.getByRole('option', { name: 'Morón — Morón', exact: true });
+  await expect(selected).toHaveCount(1);
+  await expect(locality).toHaveValue(await selected.getAttribute('value'));
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const actions = cart.locator('.cart-item-actions').first();

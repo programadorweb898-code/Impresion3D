@@ -75,6 +75,15 @@ await Order.create(
 const mailbox = new Map();
 const host = express();
 const sessionStore = new session.MemoryStore();
+// Browser contexts are isolated, but the account carts persist in the test database.
+host.delete('/__test/store-carts', async (_req, res) => {
+  await User.updateMany(
+    { email: { $in: ['browser@example.com', 'admin-browser@example.com'] } },
+    { $unset: { cartItems: 1, cartVersion: 1 } },
+    { timestamps: false },
+  );
+  res.sendStatus(204);
+});
 // This test-only endpoint simulates the five-minute wait without changing production timeouts.
 host.post('/__test/expire-reauth', async (_req, res) => {
   const sessions = await new Promise((resolve, reject) =>
@@ -159,6 +168,11 @@ host.post('/__test/offers', async (_req, res) => {
 });
 host.delete('/__test/offers', async (_req, res) => {
   await Product.deleteMany({ _id: { $in: offerFixtureIds } });
+  await User.updateOne(
+    { email: 'offers-browser@example.com' },
+    { $unset: { cartItems: 1, cartVersion: 1 } },
+    { timestamps: false },
+  );
   res.sendStatus(204);
 });
 host.use(

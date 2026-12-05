@@ -1,7 +1,8 @@
 import { quoteDelivery } from './shipping-helper.js';
 import { test, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
-test.beforeEach(async ({ page }, testInfo) => {
+test.beforeEach(async ({ page, request }, testInfo) => {
+  await expect(await request.delete('/__test/store-carts')).toBeOK();
   const bytes = createHash('sha256').update(testInfo.testId).digest();
   await page.setExtraHTTPHeaders({
     'X-Forwarded-For': `198.18.${bytes[0]}.${bytes[1]}`,
@@ -24,7 +25,7 @@ test('enlaces anteriores de error permiten continuar con Facebook sin volver a e
     'facebook_email_account',
   ]) {
     await page.goto('/login?authError=' + code);
-    await expect(page.getByRole('alert')).toContainText(
+    await expect(page.getByRole('status')).toContainText(
       'Podés continuar con Facebook aunque no comparta tu correo',
     );
     await expect(page).toHaveURL('/login');
@@ -292,19 +293,18 @@ test('aviso del carrito sigue visible al scrollear, reemplaza mensajes y desapar
     animations: 'disabled',
   });
   await page.clock.fastForward(1800);
-  await page
-    .locator('.product-card')
-    .nth(9)
-    .getByRole('button', { name: 'Agregar al carrito' })
-    .click();
+  const nextCard = page.locator('.product-card').nth(9);
+  const nextProduct = await nextCard.getByRole('heading').innerText();
+  await nextCard.getByRole('button', { name: 'Agregar al carrito' }).click();
+  await expect(toast).toContainText('Agregaste ' + nextProduct + ' al carrito.');
   await expect(toast).toHaveCount(1);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 200));
+  await page.clock.runFor(1300);
   await expect(toast).not.toHaveClass(/is-closing/);
-  await page.clock.fastForward(1300);
-  await expect(toast).not.toHaveClass(/is-closing/);
-  await page.clock.fastForward(1600);
+  await page.clock.runFor(1700);
   await expect(toast).toHaveClass(/is-closing/);
   await expect(toast).toHaveCSS('animation-name', 'toast-exit');
-  await page.clock.fastForward(250);
+  await page.clock.runFor(250);
   await expect(toast).toHaveCount(0);
 });
 test('aviso del carrito respeta movimiento reducido y permite cierre manual', async ({
@@ -417,11 +417,16 @@ test('pedido con respuesta perdida conserva clave y comentarios al recargar; his
   const sent = page.waitForRequest(
     (r) => r.url().endsWith('/api/orders') && r.method() === 'POST',
   );
-  await quoteDelivery(page);
+  // Reload clears the displayed estimate. An unchanged destination lets the
+  // shipping endpoint return the same cached quote and the same checkout key.
+  const cart = page.getByRole('dialog', { name: 'Tu carrito' });
+  await expect(cart.getByLabel('Calle y altura')).toHaveValue('Av. Rivadavia 1234');
+  await cart.getByRole('button', { name: 'Calcular envío', exact: true }).click();
+  await expect(cart).toContainText('Distancia de ida: 10 km');
   await page
     .getByRole('button', { name: 'Enviar pedido', exact: true })
     .click();
-  expect((await sent).postDataJSON().requestId).toBe(firstBody.requestId);
+  expect((await sent).postDataJSON()).toEqual(firstBody);
   await expect(
     page.getByRole('heading', { name: 'Mis pedidos' }),
   ).toBeVisible();
@@ -434,6 +439,29 @@ test('pedido con respuesta perdida conserva clave y comentarios al recargar; his
   await expect(page.locator('.orders article.order').first()).toContainText(
     '100,50',
   );
+});
+test('el catálogo espera el carrito de la cuenta antes de permitir agregar', async ({ page }) => {
+  let releaseCart;
+  const cartReady = new Promise((resolve) => { releaseCart = resolve; });
+  await page.route('**/api/cart', async (route) => {
+    if (route.request().method() === 'GET') await cartReady;
+    await route.continue();
+  });
+  try {
+    const loadingCart = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/api/cart' && request.method() === 'GET');
+    await login(page);
+    await loadingCart;
+    const add = page.locator('.product-card').first()
+      .getByRole('button', { name: 'Agregar al carrito', exact: true });
+    await expect(add).toBeDisabled();
+    releaseCart();
+    await expect(add).toBeEnabled();
+    await add.click();
+    await expect(page.getByRole('button', { name: 'Abrir carrito, 1 productos', exact: true })).toBeVisible();
+  } finally {
+    releaseCart();
+  }
 });
 test('carrito combina páginas y recupera disponibilidad al volver a iniciar sesión', async ({
   page,
@@ -451,12 +479,14 @@ test('carrito combina páginas y recupera disponibilidad al volver a iniciar ses
     .nth(10)
     .getByRole('button', { name: 'Agregar al carrito' })
     .click();
+  await expect(page.getByRole('button', { name: 'Abrir carrito, 2 productos' })).toBeVisible();
   await page.evaluate(async () => {
     const { token } = await fetch('/api/csrf').then((r) => r.json());
-    await fetch('/api/auth/logout', {
+    const response = await fetch('/api/auth/logout', {
       method: 'POST',
       headers: { 'x-csrf-token': token },
     });
+    if (!response.ok) throw new Error('No se pudo cerrar la sesión de prueba');
   });
   await login(page, 2);
   await page
@@ -680,13 +710,16 @@ test('fallo de catálogo informa conexión sin marcar piezas como no disponibles
   page,
 }) => {
   await login(page);
-  await page.route('**/api/products?ids=*', (route) =>
-    route.fulfill({
+  let failLookup;
+  const pendingFailure = new Promise((resolve) => { failLookup = resolve; });
+  await page.route('**/api/products?ids=*', async (route) => {
+    await pendingFailure;
+    await route.fulfill({
       status: 503,
       contentType: 'application/json',
       body: JSON.stringify({ message: 'Servicio temporalmente no disponible' }),
-    }),
-  );
+    });
+  });
   await page
     .locator('.product-card')
     .first()
@@ -696,6 +729,7 @@ test('fallo de catálogo informa conexión sin marcar piezas como no disponibles
     .getByRole('button', { name: 'Abrir carrito, 1 productos' })
     .click();
   const drawer = page.getByRole('dialog');
+  failLookup();
   await expect(drawer.getByRole('alert')).toContainText(
     'No pudimos actualizar el catálogo',
   );
@@ -1159,10 +1193,10 @@ test('menú resalta la página activa; cancelar conserva sesión y confirmar sal
       logoutRequests++;
   });
   await expect(
-    nav.getByRole('button', { name: 'Catálogo', exact: true }),
+    nav.getByRole('button', { name: 'Inicio', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
-    nav.getByRole('button', { name: 'Catálogo', exact: true }),
+    nav.getByRole('button', { name: 'Inicio', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await nav.getByRole('link', { name: 'Mi perfil', exact: true }).click();
   await expect(
@@ -1175,7 +1209,7 @@ test('menú resalta la página activa; cancelar conserva sesión y confirmar sal
     nav.getByRole('link', { name: 'Mi perfil', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
-    nav.getByRole('button', { name: 'Catálogo', exact: true }),
+    nav.getByRole('button', { name: 'Inicio', exact: true }),
   ).not.toHaveAttribute('aria-current', 'page');
   await nav.getByRole('button', { name: 'Mis pedidos', exact: true }).click();
   await expect(

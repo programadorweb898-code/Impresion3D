@@ -34,8 +34,11 @@ test('buscar agrupa pulsaciones, filtra precios y permite recuperar el catálogo
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const root = document.documentElement;
+        return root.scrollWidth - root.clientWidth;
+      }),
+    ).toBeLessThanOrEqual(0);
     if (width === 1440) {
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       const nav = page.getByRole('navigation', { name: 'Principal' });
