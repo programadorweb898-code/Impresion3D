@@ -53,7 +53,6 @@ test('Diseño personalizado tiene textos horizontales y formulario amplio en mó
       const form = document.querySelector('.photo-quote-form');
       const input = document.querySelector('.photo-quote-form input[type="number"]');
       const aside = document.querySelector('.photo-quote-aside');
-      const work = document.querySelector('.photo-quote-workspace').getBoundingClientRect();
       const formRect = form.getBoundingClientRect();
       const asideRect = aside.getBoundingClientRect();
       return {
@@ -64,11 +63,8 @@ test('Diseño personalizado tiene textos horizontales y formulario amplio en mó
         headingMode: getComputedStyle(heading).writingMode,
         formWidth: formRect.width,
         inputWidth: input.getBoundingClientRect().width,
-        formRight: formRect.right,
-        asideLeft: asideRect.left,
         asideTop: asideRect.top,
         formBottom: formRect.bottom,
-        workspaceColumns: getComputedStyle(document.querySelector('.photo-quote-workspace')).gridTemplateColumns,
         visibleTextElementsNarrow: [...document.querySelectorAll('.photo-quote-page h1, .photo-quote-page h2, .photo-quote-page h3')]
           .filter((node) => node.getBoundingClientRect().width < 150)
           .map((node) => node.textContent.trim()),
@@ -79,11 +75,8 @@ test('Diseño personalizado tiene textos horizontales y formulario amplio en mó
     expect(layout.headingWidth).toBeGreaterThan(210);
     expect(layout.formWidth).toBeGreaterThan(width <= 390 ? 270 : 400);
     expect(layout.inputWidth).toBeGreaterThan(170);
-    if (width < 980) {
-      expect(layout.asideTop).toBeGreaterThanOrEqual(layout.formBottom - 1);
-    } else {
-      expect(layout.asideLeft).toBeGreaterThanOrEqual(layout.formRight - 1);
-    }
+    expect(layout.asideTop).toBeGreaterThanOrEqual(layout.formBottom - 1);
+    expect(layout.formWidth).toBeGreaterThanOrEqual(layout.heroWidth - 2);
     expect(layout.visibleTextElementsNarrow, JSON.stringify(layout)).toEqual([]);
   }
   await page.setViewportSize({ width: 390, height: 900 });
@@ -115,20 +108,22 @@ test('con sesión acepta foto, tamaño y canal de respuesta, sin requerir archiv
   await page.getByLabel('Cantidad').fill('2');
   await page.getByLabel('Tamaño aproximado').fill('15 cm de alto');
   await page.getByLabel('Detalles del pedido').fill('Quiero conservar el color');
+  await page.context().route('https://wa.me/**', (route) => route.fulfill({ body: 'WhatsApp de prueba' }));
   await page.getByRole('radio', { name: 'WhatsApp' }).check();
   await page.getByLabel('Tu número de WhatsApp').fill('11 5555-5555');
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Solicitar presupuesto', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /Solicitud #.*recibida/ })).toBeVisible();
+  const success = page.getByRole('alert').filter({ hasText: /Solicitud #.*recibida/ });
+  await expect(success).toBeVisible();
   await expect(input).toHaveValue('');
   await expect(page.locator('.photo-quote-preview')).toHaveCount(0);
   await expect(page.getByLabel('Cantidad')).toHaveValue('1');
   await expect(page.getByLabel('Tamaño aproximado')).toHaveValue('');
   await expect(page.getByLabel('Detalles del pedido')).toHaveValue('');
   await expect(page.getByRole('radio', { name: 'Correo electrónico' })).toBeChecked();
-  await expect(page.getByLabel('Tu correo electrónico')).toHaveValue('');
+  await expect(page.getByLabel('Tu correo electrónico')).toHaveValue('browser@example.com');
   await expect(page.getByRole('checkbox')).not.toBeChecked();
-  await expect(page.getByRole('status').filter({ hasText: /Solicitud #.*recibida/ })).toHaveCount(0, { timeout: 4000 });
+  await expect(success).toBeVisible();
   await expect(page.getByRole('button', { name: 'Solicitar presupuesto', exact: true })).toBeDisabled();
   const item = page.locator('.photo-quote-row').first();
   await expect(item).toContainText('15 cm de alto');
@@ -163,11 +158,14 @@ test('la confirmación puede cerrarse manualmente sin borrar la solicitud', asyn
   });
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Solicitar presupuesto', exact: true }).click();
-  const toast = page.locator('.photo-quote-success-toast');
-  await expect(toast).toBeVisible();
-  await toast.getByRole('button', { name: 'Cerrar notificación' }).click();
-  await expect(toast).toHaveCount(0);
-  await expect(page.locator('.photo-quote-row').first()).toBeVisible();
+  const success = page.getByRole('alert').filter({ hasText: /Solicitud #.*recibida/ });
+  await expect(success).toBeVisible();
+  const reference = (await success.textContent()).match(/Solicitud #[A-F0-9]+/)[0];
+  const row = page.locator('.photo-quote-row').filter({ hasText: reference });
+  await expect(row).toBeVisible();
+  await success.getByRole('button', { name: 'Cerrar notificación' }).click();
+  await expect(success).toHaveCount(0);
+  await expect(row).toBeVisible();
 });
 
 test('el selector rechaza archivos distintos a fotografías y superiores a 5 MB', async ({ page }) => {

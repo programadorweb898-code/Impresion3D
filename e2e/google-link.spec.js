@@ -30,7 +30,7 @@ test('Google confirma la cuenta durante el login y después permite acceso direc
   await form
     .getByRole('button', { name: 'Confirmar y continuar con Google' })
     .click();
-  await expect(page.getByRole('alert')).toContainText(
+  await expect(page.getByRole('status')).toContainText(
     'contraseña no es correcta',
   );
   await form.getByLabel('Contraseña de tu cuenta').fill('NavegadorPrueba1!');

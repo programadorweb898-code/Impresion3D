@@ -60,11 +60,13 @@ export function createApp({
   sentryDsn = undefined,
 }) {
   const app = express();
-  Sentry.init({
-    dsn: sentryDsn,
-    environment: production ? 'production' : 'development',
-    release: buildCommit,
-  });
+  if (sentryDsn) {
+    Sentry.init({
+      dsn: sentryDsn,
+      environment: production ? 'production' : 'development',
+      release: buildCommit,
+    });
+  }
   app.use(observePublicDocuments());
   app.use('/api', (req, res, next) => {
     req.requestId = randomUUID();
@@ -485,7 +487,7 @@ export function createApp({
       res.sendFile(path.join(staticDirectory, 'index.html'));
     });
   }
-  app.use(Sentry.expressErrorHandler());
+  if (sentryDsn) app.use(Sentry.expressErrorHandler());
   app.use((err, req, res, _next) => {
     if (err.photoQuoteError)
       return res.status(400).json({ message: err.message });

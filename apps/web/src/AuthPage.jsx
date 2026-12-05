@@ -86,20 +86,20 @@ export function AuthPage({
   );
   const [options, setOptions] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
-  const [providerError] = useState(() =>
-    new URLSearchParams(location.search).get('authError'),
-  );
-  const [localError, setLocalError] = useState(
-    () => providerErrors[providerError] || '',
-  );
+  const [initialErrors] = useState(() => {
+    const query = new URLSearchParams(location.search);
+    return {
+      provider: query.get('authError'),
+      confirmation: query.get('googleConfirmError'),
+    };
+  });
+  const [localError, setLocalError] = useState('');
   const [working, setWorking] = useState(false);
   const [registerPassword, setRegisterPassword] = useState('');
   useEffect(() => {
     let active = true;
     const recovery = !!location.hash;
-    const confirmationError = new URLSearchParams(location.search).get(
-      'googleConfirmError',
-    );
+    const confirmationError = initialErrors.confirmation;
     const confirmationErrors = {
       expired: 'La solicitud venció. Volvé a elegir Continuar con Google.',
       mismatch:
@@ -107,10 +107,12 @@ export function AuthPage({
       cancelled: 'No se completó la confirmación. Podés intentarlo nuevamente.',
       provider: 'No pudimos confirmar tu cuenta. Intentá nuevamente.',
     };
-    if (confirmationError)
-      setLocalError(
-        confirmationErrors[confirmationError] || confirmationErrors.provider,
-      );
+    const redirectError = confirmationError
+      ? (Object.hasOwn(confirmationErrors, confirmationError)
+          ? confirmationErrors[confirmationError] : confirmationErrors.provider)
+      : (Object.hasOwn(providerErrors, initialErrors.provider)
+          ? providerErrors[initialErrors.provider] : '');
+    if (redirectError) onAuthToast?.(redirectError, 'error');
     api('/auth/google-confirmation')
       .then((data) => {
         if (active && data.pending && !recovery) {
@@ -119,7 +121,7 @@ export function AuthPage({
         }
       })
       .catch((e) => {
-        if (active) setLocalError(e.message);
+        if (active) onAuthToast?.(e.message, 'error');
       });
     // Keep reset secrets out of browser history, referrers, and subsequent navigations.
     if (location.hash || location.search)
@@ -132,7 +134,7 @@ export function AuthPage({
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialErrors, onAuthToast]);
   useEffect(() => {
     const readResetLink = () => {
       const params = new URLSearchParams(location.hash.slice(1));

@@ -23,6 +23,7 @@ test('la consulta por foto se administra y puede responderse manualmente por Wha
 }) => {
   await loginDesign(page);
   await upload(page, 'Consulta de adorno personalizado en color rojo');
+  await page.context().route('https://wa.me/**', (route) => route.fulfill({ body: 'WhatsApp de prueba' }));
   await page.getByRole('radio', { name: 'WhatsApp' }).check();
   await expect(page.getByLabel('Tu número de WhatsApp')).toHaveAttribute('placeholder', '11 5555-5555');
   await page.getByLabel('Tu número de WhatsApp').fill('11 7000-1234');
@@ -61,7 +62,9 @@ test('la consulta por email conserva dirección y abre correo preparado para res
   await loginDesign(page);
   await upload(page, 'Producto personalizado para cocina');
   await page.getByRole('radio', { name: 'Correo electrónico' }).check();
-  await page.getByLabel('Tu correo electrónico').fill('respuesta-personal@example.com');
+  const email = page.getByLabel('Tu correo electrónico');
+  await expect(email).toHaveValue('browser@example.com');
+  await expect(email).not.toBeEditable();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Solicitar presupuesto' }).click();
   await expect(page.getByText(/Solicitud #.*recibida/).first()).toBeVisible();
@@ -71,7 +74,7 @@ test('la consulta por email conserva dirección y abre correo preparado para res
   await openAdminQuotes(adminPage);
   const adminRow = adminPage.locator('.photo-quote-row')
     .filter({ hasText: 'Producto personalizado para cocina' }).first();
-  await expect(adminRow).toContainText('respuesta-personal@example.com');
+  await expect(adminRow).toContainText('browser@example.com');
   await adminRow.getByLabel('Estado').selectOption('presupuestado');
   await adminRow.getByLabel('Presupuesto total (ARS)').fill('7500');
   await adminRow.getByLabel('Respuesta y condiciones').fill('Precio sujeto a confirmación de tamaño.');
@@ -79,7 +82,7 @@ test('la consulta por email conserva dirección y abre correo preparado para res
   const link = adminRow.getByRole('link', { name: 'Responder por email' });
   await expect(link).toHaveAttribute('href', /^mailto:/);
   const href = decodeURIComponent(await link.getAttribute('href'));
-  expect(href).toContain('respuesta-personal@example.com');
+  expect(href).toContain('browser@example.com');
   expect(href).toContain('7.500');
   await context.close();
 });
