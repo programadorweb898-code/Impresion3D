@@ -754,7 +754,7 @@ function App() {
         if (auth === 'register') {
           setAuthToast({
             id: ++toastSequence.current,
-            message: 'Cuenta creada exitosamente.',
+            message: 'Cuenta creada exitosamente. Revisá tu correo para confirmarla.',
             severity: 'success',
           });
         } else {
@@ -1463,7 +1463,7 @@ function App() {
                         <div className="card-actions">
                           <button
                             className="product-button"
-                            disabled={!authReady || cartProductIds.has(p._id)}
+                            disabled={!authReady || (Boolean(user) && !cart.ready) || cartProductIds.has(p._id)}
                             onClick={() => addToCart(p)}
                           >
                             {cartProductIds.has(p._id)
