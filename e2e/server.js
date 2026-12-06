@@ -204,24 +204,43 @@ host.use(
       },
       facebookVersion: 'v26.0',
       // Only the isolated test server substitutes the provider. Production always calls Graph.
-      fetch: async (url) => ({
-        ok: true,
-        json: async () =>
+      fetch: async (url, options) => {
+        let response;
+        if (
           url.includes('/oauth/access_token') ||
           url.includes('oauth2.googleapis.com/token')
-            ? { access_token: 'browser-test-token' }
-            : url.includes('openidconnect.googleapis.com')
-              ? {
-                  sub: 'google-browser-linked',
-                  email: 'browser@example.com',
-                  email_verified: true,
-                  name: 'Cliente Google',
-                }
-              : {
-                  id: 'facebook-browser-no-email',
-                  name: 'Cliente Facebook navegador',
-                },
-      }),
+        ) {
+          const code = options.body.get('code');
+          response = {
+            access_token: code?.startsWith('facebook-email-e2e-')
+              ? code
+              : 'browser-test-token',
+          };
+        } else if (url.includes('openidconnect.googleapis.com')) {
+          response = {
+            sub: 'google-browser-linked',
+            email: 'browser@example.com',
+            email_verified: true,
+            name: 'Cliente Google',
+          };
+        } else if (
+          options.headers.Authorization.startsWith('Bearer facebook-email-e2e-')
+        ) {
+          response = {
+            id: 'facebook-email-e2e',
+            name: 'Cliente Facebook correo',
+            ...(options.headers.Authorization === 'Bearer facebook-email-e2e-granted'
+              ? { email: 'facebook-email-e2e@example.com' }
+              : {}),
+          };
+        } else {
+          response = {
+            id: 'facebook-browser-no-email',
+            name: 'Cliente Facebook navegador',
+          };
+        }
+        return { ok: true, json: async () => response };
+      },
       sendVerification: async (message) => mailbox.set(message.email, message),
       sendEmailChange: async (message) => mailbox.set(message.email, message),
     },

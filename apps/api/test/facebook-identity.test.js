@@ -292,3 +292,92 @@ test('sin servicio de correo el acceso funciona pero no agrega emails sin verifi
   assert.equal((await agent.get('/api/profile')).body.email, null);
   assert.equal((await User.findById(profile.id)).emailVerifiedAt, undefined);
 });
+
+test('Facebook guarda el correo de un cliente existente cuando vuelve a iniciar sesión', async () => {
+  const profile = { id: 'facebook-email-at-next-login', name: 'Cliente' };
+  const { app } = setup(profile);
+  const agent = request.agent(app);
+  await login(agent);
+  const before = (await agent.get('/api/profile').expect(200)).body;
+  assert.equal(before.email, null);
+
+  profile.email = ' PerfilFacebook@example.com ';
+  await login(agent);
+  const after = (await agent.get('/api/profile').expect(200)).body;
+  assert.equal(after.id, before.id);
+  assert.equal(after.email, 'perfilfacebook@example.com');
+  assert.equal((await User.findById(before.id)).emailVerifiedAt, undefined);
+
+  profile.email = 'direccion-distinta@example.com';
+  await login(agent);
+  assert.equal(
+    (await agent.get('/api/profile').expect(200)).body.email,
+    after.email,
+  );
+});
+
+test('el perfil vuelve a pedir permiso a Facebook y guarda el correo en la misma cuenta', async () => {
+  const profile = { id: 'facebook-email-from-profile', name: 'Cliente' };
+  const { app } = setup(profile);
+  const agent = request.agent(app);
+  await request(app)
+    .get('/api/auth/facebook/start?syncEmail=1')
+    .expect(302)
+    .expect('Location', '/perfil?facebookEmail=error');
+  await login(agent);
+  const before = (await agent.get('/api/profile').expect(200)).body;
+  const start = await agent
+    .get('/api/auth/facebook/start?syncEmail=1')
+    .expect(302);
+  const params = new URL(start.headers.location).searchParams;
+  assert.equal(params.get('auth_type'), 'rerequest');
+  assert.ok(params.get('scope').split(',').includes('email'));
+  profile.email = 'actualizar-perfil@example.com';
+  await agent
+    .get('/api/auth/facebook/callback')
+    .query({ state: params.get('state'), code: 'test-code' })
+    .expect(302)
+    .expect('Location', '/perfil?facebookEmail=saved');
+  const after = (await agent.get('/api/profile').expect(200)).body;
+  assert.equal(after.id, before.id);
+  assert.equal(after.email, profile.email);
+  assert.equal(await SocialIdentity.countDocuments({ subject: profile.id }), 1);
+});
+
+test('reintentar desde el perfil conserva la sesión si falta el correo, hay otro dueño o cambia la cuenta', async () => {
+  const profile = { id: 'facebook-email-safe-sync', name: 'Cliente' };
+  const { app } = setup(profile);
+  const agent = request.agent(app);
+  await login(agent);
+  const before = (await agent.get('/api/profile').expect(200)).body;
+  await User.create({
+    name: 'Otra cuenta',
+    email: 'email-ocupado-sync@example.com',
+  });
+  assert.equal(
+    (await login(agent, { syncEmail: '1' })).headers.location,
+    '/perfil?facebookEmail=missing',
+  );
+  profile.email = 'email-ocupado-sync@example.com';
+  assert.equal(
+    (await login(agent, { syncEmail: '1' })).headers.location,
+    '/perfil?facebookEmail=conflict',
+  );
+
+  profile.id = 'facebook-email-other-account';
+  delete profile.email;
+  const second = request.agent(app);
+  await login(second);
+  const other = (await second.get('/api/profile').expect(200)).body;
+  profile.email = 'correo-otra-cuenta@example.com';
+  assert.equal(
+    (await login(agent, { syncEmail: '1' })).headers.location,
+    '/perfil?facebookEmail=mismatch',
+  );
+  const after = (await agent.get('/api/profile').expect(200)).body;
+  assert.equal(after.id, before.id);
+  assert.equal(after.email, null);
+  assert.equal((await second.get('/api/profile').expect(200)).body.email, null);
+  assert.equal(await User.exists({ email: profile.email }), null);
+  assert.notEqual(other.id, before.id);
+});
