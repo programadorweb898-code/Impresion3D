@@ -95,7 +95,9 @@ export function AuthPage({
   });
   const [localError, setLocalError] = useState('');
   const [working, setWorking] = useState(false);
-  const [registerPassword, setRegisterPassword] = useState('');
+  const [formEmail, setFormEmail] = useState('');
+  const [formPassword, setFormPassword] = useState('');
+  const [formName, setFormName] = useState('');
   useEffect(() => {
     let active = true;
     const recovery = !!location.hash;
@@ -135,6 +137,12 @@ export function AuthPage({
       active = false;
     };
   }, [initialErrors, onAuthToast]);
+  useEffect(() => {
+    setFormEmail('');
+    setFormPassword('');
+    setFormName('');
+    setLocalError('');
+  }, [auth]);
   useEffect(() => {
     const readResetLink = () => {
       const params = new URLSearchParams(location.hash.slice(1));
@@ -234,6 +242,9 @@ export function AuthPage({
         },
       );
       onAuthToast?.(response.message, 'success');
+      if (['forgot', 'resend'].includes(mode)) {
+        setFormEmail('');
+      }
       if (['reset', 'verify'].includes(mode)) {
         setMode('account');
         setAuth('login');
@@ -378,6 +389,8 @@ export function AuthPage({
                     autoComplete="name"
                     minLength="2"
                     maxLength="80"
+                    value={formName}
+                    onChange={(event) => setFormName(event.target.value)}
                     required
                   />
                 </label>
@@ -388,6 +401,8 @@ export function AuthPage({
                   name="email"
                   type="email"
                   autoComplete="email"
+                  value={formEmail}
+                  onChange={(event) => setFormEmail(event.target.value)}
                   required
                 />
               </label>
@@ -400,10 +415,8 @@ export function AuthPage({
                   autoComplete={
                     auth === 'register' ? 'new-password' : 'current-password'
                   }
-                  onChange={(event) => {
-                    if (auth === 'register')
-                      setRegisterPassword(event.target.value);
-                  }}
+                  value={formPassword}
+                  onChange={(event) => setFormPassword(event.target.value)}
                   required
                 />
               </label>
@@ -413,7 +426,7 @@ export function AuthPage({
                   aria-label="Requisitos de contraseña"
                 >
                   {passwordChecks.map(([key, label, test]) => {
-                    const valid = test(registerPassword);
+                    const valid = test(formPassword);
                     return (
                       <label
                         className={
@@ -492,6 +505,8 @@ export function AuthPage({
                   type="email"
                   name="email"
                   autoComplete="email"
+                  value={formEmail}
+                  onChange={(event) => setFormEmail(event.target.value)}
                   required
                 />
               </label>
