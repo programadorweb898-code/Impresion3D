@@ -203,9 +203,21 @@ export function createAccountAccess({
     const config =
       Object.hasOwn(services.providers, provider) &&
       services.providers[provider];
+    const syncFacebookEmail =
+      provider === 'facebook' && req.query.syncEmail === '1';
+    if (
+      syncFacebookEmail &&
+      (!config ||
+        !req.session.userId ||
+        !(await SocialIdentity.exists({
+          provider,
+          userId: req.session.userId,
+        })))
+    )
+      return res.redirect('/perfil?facebookEmail=error');
     if (!config) return res.redirect('/login?authError=unavailable');
     let googleConfirmation;
-    if (req.query.confirmGoogle === '1') {
+    if (!syncFacebookEmail && req.query.confirmGoogle === '1') {
       const user = await googleConfirmationUser(req);
       if (
         provider !== 'facebook' ||
@@ -242,13 +254,17 @@ export function createAccountAccess({
       attemptId: req.requestId,
       linkAccount,
       googleConfirmation,
+      syncFacebookEmail,
       popup:
+        !syncFacebookEmail &&
         req.query.popup === '1' &&
         req.query.reauthenticate === '1' &&
         !!req.session.userId,
       returnToProfile: req.query.returnTo === 'profile',
       expectedUserId:
-        req.query.reauthenticate === '1' ? req.session.userId : undefined,
+        syncFacebookEmail || req.query.reauthenticate === '1'
+          ? req.session.userId
+          : undefined,
     };
     await save(req);
     const redirectUri = webOrigin + '/api/auth/' + provider + '/callback';
@@ -265,7 +281,10 @@ export function createAccountAccess({
         provider === 'google' ? 'openid email profile' : 'email,public_profile',
       state,
     });
-    if (provider === 'facebook' && req.query.rerequest === '1')
+    if (
+      provider === 'facebook' &&
+      (syncFacebookEmail || req.query.rerequest === '1')
+    )
       url.searchParams.set('auth_type', 'rerequest');
     if (provider === 'google') {
       if (linkAccount) url.searchParams.set('prompt', 'select_account');
@@ -291,6 +310,15 @@ export function createAccountAccess({
         );
     }
     const finish = (destination) => {
+      if (pending?.syncFacebookEmail)
+        return res.redirect(
+          destination.startsWith('/perfil?facebookEmail=')
+            ? destination
+            : '/perfil?facebookEmail=' +
+                (destination === '/login?authError=cancelled'
+                  ? 'cancelled'
+                  : 'error'),
+        );
       if (pending?.googleConfirmation && destination !== '/')
         return res.redirect(
           destination.startsWith('/login?googleConfirmError=')
@@ -492,7 +520,12 @@ export function createAccountAccess({
         (await User.findById(identity.userId).select('+authVersion'));
       if (!user) {
         if (identity) throw new Error('identity_without_account');
-        if (pending.expectedUserId) return finish('/login?authError=existing');
+        if (pending.expectedUserId)
+          return finish(
+            pending.syncFacebookEmail
+              ? '/perfil?facebookEmail=mismatch'
+              : '/login?authError=existing',
+          );
         const parsed = emailSchema.safeParse({ email: profile.email });
         if (
           provider === 'google' &&
@@ -541,35 +574,49 @@ export function createAccountAccess({
           if (!user) throw error;
         }
       }
-      // Al iniciar sesión con Facebook, guardá el correo del perfil en la
-      // cuenta del sitio cuando todavía no tenga uno asignado.
+      // Validate the intended account before changing anything during reauthentication.
+      if (pending.expectedUserId && pending.expectedUserId !== String(user._id))
+        return finish(
+          pending.syncFacebookEmail
+            ? '/perfil?facebookEmail=mismatch'
+            : '/login?authError=existing',
+        );
       if (
-        provider === 'facebook' &&
-        !user.email &&
-        typeof profile.email === 'string'
-      ) {
+        pending.syncFacebookEmail &&
+        (req.session.userId !== pending.expectedUserId ||
+          (req.session.authVersion || 0) !== (user.authVersion || 0))
+      )
+        return finish('/perfil?facebookEmail=error');
+      let facebookEmail = user.email ? 'unchanged' : 'missing';
+      if (provider === 'facebook' && !user.email) {
         const parsedEmail = emailSchema.safeParse({ email: profile.email });
         if (parsedEmail.success) {
           try {
-            await User.findByIdAndUpdate(user._id, {
-              $set: { email: parsedEmail.data.email },
-            });
-            user.email = parsedEmail.data.email;
+            const result = await User.updateOne(
+              { _id: user._id, email: { $in: [null, ''] } },
+              { $set: { email: parsedEmail.data.email } },
+            );
+            facebookEmail = result.modifiedCount ? 'saved' : 'unchanged';
           } catch (error) {
-            // El correo ya lo usa otra cuenta: no lo forzamos, seguimos con la sesión.
+            // Never overwrite a saved email or move one from another account.
             if (error.code !== 11000) throw error;
+            facebookEmail = 'conflict';
           }
         }
       }
-      if (pending.expectedUserId && pending.expectedUserId !== String(user._id))
-        return finish('/login?authError=existing');
       stage = 'session';
       await regenerate(req);
       req.session.reauthenticatedAt = Date.now();
       req.session.userId = String(user._id);
       req.session.authVersion = user.authVersion || 0;
       await save(req);
-      finish(pending.returnToProfile ? '/perfil' : '/');
+      finish(
+        pending.syncFacebookEmail
+          ? '/perfil?facebookEmail=' + facebookEmail
+          : pending.returnToProfile
+            ? '/perfil'
+            : '/',
+      );
     } catch (error) {
       const known = [
         'unavailable',

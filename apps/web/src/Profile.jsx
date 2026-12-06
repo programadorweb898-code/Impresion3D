@@ -13,6 +13,15 @@ const googleLinkErrors = {
   error:
     'No pudimos vincular Google. Tu cuenta sigue igual; podés intentarlo nuevamente.',
 };
+const facebookEmailErrors = {
+  missing:
+    'Facebook no compartió un correo. Podés agregarlo abajo y confirmarlo por email.',
+  conflict:
+    'Ese correo ya está en uso. No cambiamos tu cuenta. Podés agregar otro correo.',
+  mismatch: 'Elegí la misma cuenta de Facebook con la que ingresaste al sitio.',
+  cancelled: 'Cancelaste la solicitud. Tu perfil sigue igual.',
+  error: 'No pudimos traer el correo de Facebook. Podés volver a intentar.',
+};
 export function Profile({
   user,
   onUser,
@@ -26,13 +35,22 @@ export function Profile({
       () =>
         googleLinkErrors[
           new URLSearchParams(location.search).get('googleLink')
-        ] || '',
+        ] ||
+        facebookEmailErrors[
+          new URLSearchParams(location.search).get('facebookEmail')
+        ] ||
+        '',
     ),
-    [message, setMessage] = useState(() =>
-      new URLSearchParams(location.search).get('googleLink') === 'linked'
-        ? 'Google vinculado. Ya podés ingresar con Google o con tu método habitual.'
-        : '',
-    ),
+    [message, setMessage] = useState(() => {
+      const query = new URLSearchParams(location.search);
+      if (query.get('googleLink') === 'linked')
+        return 'Google vinculado. Ya podés ingresar con Google o con tu método habitual.';
+      if (query.get('facebookEmail') === 'saved')
+        return 'Guardamos el correo que compartió Facebook.';
+      if (query.get('facebookEmail') === 'unchanged')
+        return 'El correo que ya tenías guardado se mantuvo.';
+      return '';
+    }),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true);
   const popupPoll = useRef(null);
@@ -307,11 +325,18 @@ export function Profile({
             Correo actual:{' '}
             <strong>{profile.email || 'Sin correo agregado'}</strong>
           </p>
-          {!profile.email && (
-            <p>
-              Ingresás con Facebook. Podés usar tu cuenta y consultar tus
-              pedidos.
-            </p>
+          {!profile.email && profile.providers.includes('facebook') && (
+            <>
+              <p>
+                Podés pedirle a Facebook que comparta tu correo con el sitio.
+              </p>
+              <a
+                className="outline"
+                href="/api/auth/facebook/start?syncEmail=1"
+              >
+                Traer correo de Facebook
+              </a>
+            </>
           )}
           <form
             onSubmit={(e) =>
