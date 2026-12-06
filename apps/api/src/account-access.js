@@ -541,6 +541,26 @@ export function createAccountAccess({
           if (!user) throw error;
         }
       }
+      // Al iniciar sesión con Facebook, guardá el correo del perfil en la
+      // cuenta del sitio cuando todavía no tenga uno asignado.
+      if (
+        provider === 'facebook' &&
+        !user.email &&
+        typeof profile.email === 'string'
+      ) {
+        const parsedEmail = emailSchema.safeParse({ email: profile.email });
+        if (parsedEmail.success) {
+          try {
+            await User.findByIdAndUpdate(user._id, {
+              $set: { email: parsedEmail.data.email },
+            });
+            user.email = parsedEmail.data.email;
+          } catch (error) {
+            // El correo ya lo usa otra cuenta: no lo forzamos, seguimos con la sesión.
+            if (error.code !== 11000) throw error;
+          }
+        }
+      }
       if (pending.expectedUserId && pending.expectedUserId !== String(user._id))
         return finish('/login?authError=existing');
       stage = 'session';
