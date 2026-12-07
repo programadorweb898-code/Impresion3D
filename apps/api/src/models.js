@@ -46,6 +46,11 @@ const socialSchema = new Schema(
   { timestamps: true },
 );
 socialSchema.index({ provider: 1, subject: 1 }, { unique: true });
+// A customer can attach at most one Facebook identity, including concurrent confirmations.
+socialSchema.index(
+  { userId: 1 },
+  { name: 'one_facebook_per_user', unique: true, partialFilterExpression: { provider: 'facebook' } },
+);
 export const SocialIdentity = model('SocialIdentity', socialSchema);
 const productSchema = new Schema(
   {

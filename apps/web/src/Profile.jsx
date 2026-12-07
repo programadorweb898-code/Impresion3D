@@ -13,6 +13,12 @@ const googleLinkErrors = {
   error:
     'No pudimos vincular Google. Tu cuenta sigue igual; podés intentarlo nuevamente.',
 };
+const facebookLinkErrors = {
+  cancelled: 'Cancelaste la vinculación. Tu cuenta sigue igual.',
+  conflict: 'Ese perfil de Facebook ya está asociado a una cuenta. No se unieron cuentas.',
+  expired: 'La confirmación venció. Volvé a iniciar la vinculación.',
+  error: 'No pudimos vincular Facebook. Tu cuenta sigue igual.',
+};
 export function Profile({
   user,
   onUser,
@@ -26,7 +32,7 @@ export function Profile({
       () =>
         googleLinkErrors[
           new URLSearchParams(location.search).get('googleLink')
-        ] || '',
+        ] || facebookLinkErrors[new URLSearchParams(location.search).get('facebookLink')] || '',
     ),
     [message, setMessage] = useState(() =>
       new URLSearchParams(location.search).get('googleLink') === 'linked'
@@ -51,6 +57,25 @@ export function Profile({
         body: JSON.stringify(currentPassword ? { currentPassword } : {}),
       });
       if (result.url !== '/api/auth/google/start?link=1')
+        throw new Error('No pudimos iniciar la vinculación.');
+      window.location.assign(result.url);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  async function linkFacebook(event) {
+    event.preventDefault();
+    const currentPassword = new FormData(event.currentTarget).get('currentPassword');
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const result = await api('/profile/facebook-link', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword }),
+      });
+      if (result.url !== '/api/auth/facebook/start?linkFacebook=1')
         throw new Error('No pudimos iniciar la vinculación.');
       window.location.assign(result.url);
     } catch (e) {
@@ -252,6 +277,42 @@ export function Profile({
               Vincular Google
             </button>
           </form>
+        </section>
+      )}
+      {profile.canLinkFacebook && !profile.providers.includes('facebook') && (
+        <section className="profile-panel">
+          <h2>Vincular Facebook</h2>
+          {profile.facebookLinkReview ? (
+            <>
+              <p>
+                ¿Querés vincular el perfil de Facebook {profile.facebookLinkReview.name || 'sin nombre'}
+                {profile.facebookLinkReview.email ? ' (' + profile.facebookLinkReview.email + ')' : ''}?
+                Si no es el correcto, no lo confirmes.
+              </p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  update(null, '/facebook-link/confirm', { nonce: profile.facebookLinkReview.nonce })
+                }
+              >
+                Confirmar vinculación
+              </button>
+              <button
+                className="outline"
+                disabled={busy}
+                onClick={() => update(null, '/facebook-link/cancel', {})}
+              >
+                Volver a elegir
+              </button>
+            </>
+          ) : (
+            <form aria-label="Vincular Facebook" onSubmit={linkFacebook}>
+              <p>Usá Facebook para entrar a esta misma cuenta sin cambiar tu correo ni tus pedidos.</p>
+              {proof}
+              <button className="primary" disabled={busy}>Vincular Facebook</button>
+            </form>
+          )}
         </section>
       )}
       {confirmationToken && (

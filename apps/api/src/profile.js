@@ -22,6 +22,7 @@ export function createProfileRouter({
     name: user.name,
     email: user.email || null,
     canUpdateEmail: !!services.sendEmailChange,
+    canLinkFacebook: !!services.providers.facebook && !!user.passwordHash && user.role === 'customer',
     canLinkGoogle: !!services.providers.google && !!user.email,
     role: user.role,
     hasPassword: !!user.passwordHash,
@@ -61,11 +62,23 @@ export function createProfileRouter({
     req.session.authVersion = user.authVersion || 0;
     await save(req);
   };
+  const facebookReview = (req) => {
+    const review = req.session.facebookLinkReview;
+    return review && review.expires > Date.now() &&
+      review.userId === req.session.userId &&
+      review.authVersion === (req.session.authVersion || 0)
+      ? review
+      : null;
+  };
   router.get('/', async (req, res) =>
     res.json({
       ...(await summary(
         await User.findById(req.user._id).select('+passwordHash'),
       )),
+      facebookLinkReview: (() => {
+        const review = facebookReview(req);
+        return review ? { name: review.name, email: review.email, nonce: review.nonce } : null;
+      })(),
       reauthenticatedUntil: (req.session.reauthenticatedAt || 0) + 5 * 60000,
     }),
   );
@@ -91,6 +104,56 @@ export function createProfileRouter({
           .json({ message: 'Tu cuenta cambió. Volvé a iniciar sesión.' });
       }
       res.json(await summary(user));
+    },
+  );
+  router.post(
+    '/facebook-link',
+    authLimit,
+    validate(z.object({ currentPassword: z.string().min(1).max(128) }).strict()),
+    confirmIdentity,
+    async (req, res) => {
+      const user = req.profileUser;
+      if (!services.providers.facebook || !user.active || !user.passwordHash || user.role !== 'customer')
+        return res.status(403).json({ message: 'La vinculación con Facebook no está disponible para esta cuenta.' });
+      if (await SocialIdentity.exists({ provider: 'facebook', userId: user._id }))
+        return res.status(409).json({ message: 'Tu cuenta ya tiene Facebook vinculado.' });
+      delete req.session.facebookLinkReview;
+      req.session.facebookLink = {
+        userId: String(user._id),
+        authVersion: user.authVersion || 0,
+        expires: Date.now() + 5 * 60000,
+      };
+      await save(req);
+      res.json({ url: '/api/auth/facebook/start?linkFacebook=1' });
+    },
+  );
+  router.post('/facebook-link/cancel', authLimit, async (req, res) => {
+    delete req.session.facebookLink;
+    delete req.session.facebookLinkReview;
+    await save(req);
+    res.json({ message: 'Vinculación cancelada.', user: await summary(req.user) });
+  });
+  router.post(
+    '/facebook-link/confirm',
+    authLimit,
+    validate(z.object({ nonce: z.string().regex(/^[a-f0-9]{64}$/) }).strict()),
+    async (req, res) => {
+      const review = facebookReview(req);
+      if (!review || review.nonce !== req.body.nonce)
+        return res.status(400).json({ message: 'La confirmación venció. Volvé a iniciar la vinculación.' });
+      delete req.session.facebookLinkReview;
+      await save(req);
+      const owner = await User.findById(review.userId).select('+authVersion +passwordHash');
+      if (!owner?.active || owner.role !== 'customer' || !owner.passwordHash ||
+          (owner.authVersion || 0) !== review.authVersion || review.expires <= Date.now())
+        return res.status(409).json({ message: 'Tu cuenta cambió. Volvé a iniciar sesión.' });
+      try {
+        await SocialIdentity.create({ provider: 'facebook', subject: review.subject, userId: owner._id });
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        return res.status(409).json({ message: 'Ese perfil de Facebook ya está vinculado, o tu cuenta ya tiene otro. No se unieron cuentas.' });
+      }
+      res.json({ message: 'Facebook vinculado. Ya podés ingresar con Facebook o con tu contraseña.', user: await summary(owner) });
     },
   );
   router.post(
