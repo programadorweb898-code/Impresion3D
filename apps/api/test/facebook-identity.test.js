@@ -292,3 +292,57 @@ test('sin servicio de correo el acceso funciona pero no agrega emails sin verifi
   assert.equal((await agent.get('/api/profile')).body.email, null);
   assert.equal((await User.findById(profile.id)).emailVerifiedAt, undefined);
 });
+
+test('vincular Facebook conserva el mismo usuario, correo y pedidos', async () => {
+  const { app } = setup({ id: 'explicit-link-one', name: 'Perfil a vincular' });
+  const agent = request.agent(app);
+  const password = 'VincularPrueba1!';
+  const email = 'facebook-link-local@example.com';
+  const registered = await post(agent, '/api/auth/register', { name: 'Cliente local', email, password });
+  assert.equal(registered.status, 201);
+  const id = registered.body.id;
+  const product = await Product.create({ name: 'Modelo a conservar', priceCents: 700, active: true });
+  const order = await post(agent, '/api/orders', { items: [{ productId: String(product._id), quantity: 1 }] });
+  assert.equal(order.status, 201);
+  assert.equal((await post(agent, '/api/profile/facebook-link', { currentPassword: 'incorrecta' })).status, 400);
+  await agent.get('/api/auth/facebook/start?linkFacebook=1').expect('Location', '/perfil?facebookLink=expired');
+  const start = await post(agent, '/api/profile/facebook-link', { currentPassword: password });
+  assert.equal(start.status, 200);
+  assert.equal(start.body.url, '/api/auth/facebook/start?linkFacebook=1');
+  assert.equal((await login(agent, { linkFacebook: 1 })).headers.location, '/perfil?facebookLink=confirm');
+  assert.equal(await SocialIdentity.countDocuments({ subject: 'explicit-link-one' }), 0);
+  const { facebookLinkReview } = (await agent.get('/api/profile').expect(200)).body;
+  assert.equal(facebookLinkReview.name, 'Perfil a vincular');
+  const confirmation = await post(agent, '/api/profile/facebook-link/confirm', { nonce: facebookLinkReview.nonce });
+  assert.equal(confirmation.status, 200);
+  assert.equal(confirmation.body.user.id, id);
+  assert.equal(confirmation.body.user.email, email);
+  assert.equal((await post(agent, '/api/profile/facebook-link/confirm', { nonce: facebookLinkReview.nonce })).status, 400);
+  const next = request.agent(app);
+  assert.equal((await login(next)).headers.location, '/');
+  assert.equal((await next.get('/api/auth/me').expect(200)).body.id, id);
+  assert.equal((await next.get('/api/orders').expect(200)).body[0]._id, order.body._id);
+});
+test('no vincula un Facebook ajeno ni aplica una revisión cancelada', async () => {
+  const profile = { id: 'facebook-already-owned', name: 'Ya registrado' };
+  const { app } = setup(profile);
+  const local = request.agent(app), other = request.agent(app);
+  await login(other);
+  const original = (await other.get('/api/auth/me')).body.id;
+  const password = 'SegundaPrueba2!';
+  const registered = await post(local, '/api/auth/register', {
+    name: 'Otro cliente local', email: 'facebook-link-other@example.com', password,
+  });
+  assert.equal(registered.status, 201);
+  assert.equal((await post(local, '/api/profile/facebook-link', { currentPassword: password })).status, 200);
+  assert.equal((await login(local, { linkFacebook: 1 })).headers.location, '/perfil?facebookLink=conflict');
+  assert.equal((await local.get('/api/auth/me')).body.id, registered.body.id);
+  assert.equal(String((await SocialIdentity.findOne({ subject: profile.id })).userId), original);
+  profile.id = 'facebook-review-cancel';
+  assert.equal((await post(local, '/api/profile/facebook-link', { currentPassword: password })).status, 200);
+  assert.equal((await login(local, { linkFacebook: 1 })).headers.location, '/perfil?facebookLink=confirm');
+  const { facebookLinkReview } = (await local.get('/api/profile').expect(200)).body;
+  assert.equal((await post(local, '/api/profile/facebook-link/cancel', {})).status, 200);
+  assert.equal((await post(local, '/api/profile/facebook-link/confirm', { nonce: facebookLinkReview.nonce })).status, 400);
+  assert.equal(await SocialIdentity.countDocuments({ subject: profile.id }), 0);
+});

@@ -217,6 +217,18 @@ export function createAccountAccess({
     } else if (provider === 'google') {
       delete req.session.googleSignIn;
     }
+    let facebookLink;
+    if (provider === 'facebook' && req.query.linkFacebook === '1') {
+      const ticket = req.session.facebookLink;
+      delete req.session.facebookLink;
+      delete req.session.facebookLinkReview;
+      await save(req);
+      if (!ticket || ticket.expires <= Date.now() ||
+          ticket.userId !== req.session.userId ||
+          ticket.authVersion !== (req.session.authVersion || 0))
+        return res.redirect('/perfil?facebookLink=expired');
+      facebookLink = ticket;
+    }
     let linkAccount;
     if (req.query.link === '1') {
       const ticket = req.session.googleLink;
@@ -241,6 +253,7 @@ export function createAccountAccess({
       expires: Date.now() + 10 * 60000,
       attemptId: req.requestId,
       linkAccount,
+      facebookLink,
       googleConfirmation,
       popup:
         req.query.popup === '1' &&
@@ -291,6 +304,13 @@ export function createAccountAccess({
         );
     }
     const finish = (destination) => {
+      if (pending?.facebookLink)
+        return res.redirect(
+          destination.startsWith('/perfil?facebookLink=')
+            ? destination
+            : '/perfil?facebookLink=' +
+                (destination === '/login?authError=cancelled' ? 'cancelled' : 'error'),
+        );
       if (pending?.googleConfirmation && destination !== '/')
         return res.redirect(
           destination.startsWith('/login?googleConfirmError=')
@@ -421,6 +441,27 @@ export function createAccountAccess({
       stage = 'account';
       upstreamStatus = undefined;
       const identity = await SocialIdentity.findOne({ provider, subject });
+      if (pending.facebookLink) {
+        const link = pending.facebookLink;
+        const owner = await User.findById(link.userId).select('+authVersion +passwordHash');
+        if (!owner?.active || owner.role !== 'customer' || !owner.passwordHash ||
+            link.expires <= Date.now() || req.session.userId !== link.userId ||
+            (req.session.authVersion || 0) !== link.authVersion ||
+            (owner.authVersion || 0) !== link.authVersion)
+          return finish('/perfil?facebookLink=expired');
+        if (identity || await SocialIdentity.exists({ provider, userId: owner._id }))
+          return finish('/perfil?facebookLink=conflict');
+        const parsed = emailSchema.safeParse({ email: profile.email });
+        req.session.facebookLinkReview = {
+          ...link,
+          subject,
+          name: typeof profile.name === 'string' ? profile.name.trim().slice(0, 80) : '',
+          email: parsed.success ? parsed.data.email : null,
+          nonce: randomBytes(32).toString('hex'),
+        };
+        await save(req);
+        return finish('/perfil?facebookLink=confirm');
+      }
       if (pending.googleConfirmation) {
         const owner = await googleConfirmationUser(
           req,
