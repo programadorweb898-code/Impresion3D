@@ -993,7 +993,7 @@ function App() {
           onSearchSubmit={() => openSection('catalogo')}
         />
       )}
-      {(loginPage || view !== 'catalog') && (
+      {!loginPage && view !== 'catalog' && (
         <BackLink onBack={goBack} disabled={busy || loggingOut} />
       )}
       {!loginPage && (
@@ -1778,6 +1778,8 @@ function App() {
           }}
           busy={busy}
           onAuthToast={showAuthToast}
+          onBack={goBack}
+          backDisabled={loggingOut}
         />
       )}
     </>

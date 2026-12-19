@@ -1,9 +1,14 @@
-export function BackLink({ onBack, disabled = false }) {
+export function BackLink({
+  onBack,
+  disabled = false,
+  href = '/',
+  label = 'Volver a la página anterior',
+}) {
   return (
     <div className="page-back">
       <a
-        href="/"
-        aria-label="Volver a la página anterior"
+        href={href}
+        aria-label={label}
         aria-disabled={disabled || undefined}
         onClick={(event) => {
           event.preventDefault();

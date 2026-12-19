@@ -1,4 +1,5 @@
 import { Brand } from './Brand.jsx';
+import { BackLink } from './BackLink.jsx';
 import { newPasswordSchema } from '@impresion3d/shared';
 import { PasswordInput } from './PasswordInput.jsx';
 import { useEffect, useState } from 'react';
@@ -70,6 +71,8 @@ export function AuthPage({
   clearError,
   busy,
   onAuthToast,
+  onBack,
+  backDisabled,
 }) {
   const [token, setToken] = useState(
     () =>
@@ -161,6 +164,10 @@ export function AuthPage({
     setMode(next);
     setLocalError('');
     clearError();
+  }
+  function returnToLogin() {
+    changeMode('account');
+    setAuth('login');
   }
   async function leaveConfirmation(next) {
     setWorking(true);
@@ -257,7 +264,8 @@ export function AuthPage({
     }
   }
   const disabled = busy || working;
-  return (
+  const isForgotPassword = mode === 'forgot';
+  const page = (
     <main className="login-page" id="contenido">
       <section className="login-panel" aria-labelledby="login-title">
         <p className="auth-brand brand" aria-label="Mundo 3D">
@@ -548,10 +556,7 @@ export function AuthPage({
             <button
               type="button"
               disabled={disabled}
-              onClick={() => {
-                changeMode('account');
-                setAuth('login');
-              }}
+              onClick={returnToLogin}
             >
               Volver a iniciar sesión
             </button>
@@ -578,5 +583,16 @@ export function AuthPage({
         </p>
       </section>
     </main>
+  );
+  return (
+    <>
+      <BackLink
+        href={isForgotPassword ? '/login' : '/'}
+        label={isForgotPassword ? 'Volver a iniciar sesión' : undefined}
+        onBack={isForgotPassword ? returnToLogin : onBack}
+        disabled={disabled || backDisabled}
+      />
+      {page}
+    </>
   );
 }
