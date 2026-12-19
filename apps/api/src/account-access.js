@@ -1,5 +1,5 @@
 import { newPasswordSchema } from '@impresion3d/shared';
-import { createMailer } from './mail.js';
+import { createMailer, MailDeliveryError } from './mail.js';
 import { hashPassword } from './passwords.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -130,14 +130,28 @@ export function createAccountAccess({
     );
     if (user) {
       try {
-        await services.sendReset({
+        const status = await services.sendReset({
           email: user.email,
           url: webOrigin + '/login#reset=' + token,
         });
-      } catch {
-        console.error(
-          JSON.stringify({ event: 'password_reset_delivery_failed' }),
-        );
+        console.info(JSON.stringify({
+          event: 'password_reset_delivery_accepted',
+          requestId: req.requestId,
+          ...(Number.isInteger(status) && status >= 200 && status < 300
+            ? { providerStatus: status }
+            : {}),
+        }));
+      } catch (error) {
+        const kind = error instanceof MailDeliveryError ? error.kind : 'unexpected_error';
+        const status = error instanceof MailDeliveryError ? error.status : undefined;
+        console.error(JSON.stringify({
+          event: 'password_reset_delivery_failed',
+          requestId: req.requestId,
+          kind,
+          ...(Number.isInteger(status) && status >= 300 && status <= 599
+            ? { providerStatus: status }
+            : {}),
+        }));
       }
     }
     res.json({
